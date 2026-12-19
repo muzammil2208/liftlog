@@ -345,3 +345,44 @@ fun groupSets(workouts: List<Workout>, lk: Lookup): Map<MuscleGroup, Double> {
 }
 
 fun inRange(workouts: List<Workout>, fromMs: Long, toMs: Long = Long.MAX_VALUE) = workouts.filter { it.startMs in fromMs until toMs }
+
+/* ---------------- effort & calories ---------------- */
+
+/** Effort out of 10: the rating given when finishing, else the average RPE of the working sets. */
+fun Workout.effortScore(): Int? = effort ?: completedSets().mapNotNull { it.second.rpe }.takeIf { it.isNotEmpty() }?.average()?.let { Math.round(it).toInt() }
+
+/** Latest logged body weight, or a typical adult weight when none is logged. */
+fun AppData.bodyWeightKg(): Double = measurements.firstOrNull { MeasureField.BODY_WEIGHT in it.values }?.values?.get(MeasureField.BODY_WEIGHT) ?: 75.0
+
+/**
+ * Rough energy estimate: MET x body weight x hours. Strength work uses MET 4.5 (scaled a little by
+ * effort when rated); cardio exercises use their own METs, weighted by the time spent on them.
+ */
+fun Workout.estimatedKcal(d: AppData): Int {
+    val lk = d.lookup()
+    val hours = durationMs / 3_600_000.0
+    if (hours <= 0) return 0
+    val cardio = exercises.filter { lk[it.exerciseId].primary == Muscle.CARDIO }
+    val cardioSec = cardio.sumOf { we -> we.sets.sumOf { it.durationSec ?: 0 } }
+    fun met(name: String) = when {
+        "run" in name || "treadmill" in name -> 9.0
+        "cycl" in name || "bike" in name -> 7.5
+        "row" in name -> 7.0
+        "swim" in name -> 8.0
+        "jump rope" in name || "hiit" in name || "burpee" in name -> 10.0
+        "walk" in name -> 3.5
+        else -> 6.0
+    }
+    val cardioMet = if (cardio.isEmpty()) 0.0 else cardio.map { met(lk[it.exerciseId].name.lowercase()) }.average()
+    val cardioHours = minOf(cardioSec / 3600.0, hours)
+    val strengthMet = 4.5 * (effortScore()?.let { 0.8 + it / 25.0 } ?: 1.0)
+    val strengthHours = if (exercises.all { lk[it.exerciseId].primary == Muscle.CARDIO }) 0.0 else hours - cardioHours
+    val onlyCardioHours = if (strengthHours == 0.0) hours else cardioHours
+    return ((strengthMet * strengthHours + cardioMet * onlyCardioHours) * d.bodyWeightKg()).toInt()
+}
+
+fun Fmt.durationSec(ms: Long): String {
+    val s = (ms / 1000).toInt()
+    val h = s / 3600; val m = (s % 3600) / 60; val sec = s % 60
+    return when { h > 0 -> "${h}h ${m}m"; m > 0 -> "${m}m ${sec}s"; else -> "${sec}s" }
+}

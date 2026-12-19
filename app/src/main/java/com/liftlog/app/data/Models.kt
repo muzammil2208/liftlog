@@ -102,6 +102,8 @@ data class Workout(
     val routineId: String? = null,
     val avgHr: Int? = null,
     val maxHr: Int? = null,
+    /** How hard the session felt, 1..10, rated when finishing. */
+    val effort: Int? = null,
 )
 
 @Serializable

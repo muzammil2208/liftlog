@@ -1,7 +1,16 @@
 package com.liftlog.app.ui.screens
 
 import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
@@ -47,6 +56,98 @@ fun shareText(w: Workout, d: AppData): String {
     }
 }
 
+private fun ordinal(n: Int): String {
+    val suffix = if (n % 100 in 11..13) "th" else when (n % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
+    return "$n$suffix"
+}
+
+private fun prLabel(k: PrKind) = when (k) {
+    PrKind.HEAVIEST -> "Weight"; PrKind.ONE_RM -> "1RM"; PrKind.SET_VOLUME -> "Volume"
+    PrKind.REPS -> "Reps"; PrKind.DURATION -> "Time"; PrKind.DISTANCE -> "Distance"
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(text.uppercase(), color = C.Text2, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp,
+        modifier = Modifier.padding(top = 24.dp, bottom = 10.dp))
+}
+
+/** Highlight tile: label on top, icon + bold value under it. */
+@Composable
+private fun HighlightTile(label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: androidx.compose.ui.graphics.Color,
+                          modifier: Modifier = Modifier, unit: String = "", onClick: (() -> Unit)? = null) {
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).border(1.dp, C.Border, RoundedCornerShape(16.dp))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 10.dp, vertical = 10.dp)
+    ) {
+        Text(label, color = C.Text2, fontSize = 14.sp, maxLines = 1)
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(5.dp))
+            Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            if (unit.isNotEmpty()) Text(" $unit", fontSize = 12.sp, color = C.Text2, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+/** Bordered grid of stats, three per row, like a small table. */
+@Composable
+private fun StatGrid(cells: List<Pair<String, String>>) {
+    val rows = cells.chunked(3)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.dp, C.Border, RoundedCornerShape(16.dp))) {
+        rows.forEachIndexed { ri, row ->
+            if (ri > 0) HorizontalDivider(color = C.Border)
+            Row(Modifier.height(IntrinsicSize.Min)) {
+                (0 until 3).forEach { ci ->
+                    if (ci > 0) VerticalDivider(color = C.Border)
+                    val cell = row.getOrNull(ci)
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 12.dp)) {
+                        if (cell != null) {
+                            Text(cell.first, color = C.Text2, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(4.dp))
+                            val (num, unit) = splitUnit(cell.second)
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(num, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                if (unit.isNotEmpty()) Text(" $unit", fontSize = 13.sp, color = C.Text2, maxLines = 1, softWrap = false,
+                                    modifier = Modifier.padding(bottom = 2.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ExerciseThumb(ex: Exercise, size: androidx.compose.ui.unit.Dp = 46.dp) {
+    val color = muscleColor(ex.primary)
+    val initials = ex.name.split(' ', '-', '(').filter { it.isNotBlank() && it[0].isLetter() }.take(2).joinToString("") { it.take(1).uppercase() }
+    Box(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+        Text(initials, color = color, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.32f).sp)
+    }
+}
+
+@Composable
+private fun EffortDialog(current: Int?, onDismiss: () -> Unit, onPick: (Int?) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss, containerColor = C.Surface, title = { Text("How hard was it?") },
+        text = {
+            Column {
+                Text("Rate the whole session from 1 (easy) to 10 (all-out).", color = C.Text2, fontSize = 14.sp)
+                Spacer(Modifier.height(12.dp))
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (1..10).forEach { n -> Chip("$n", n == current) { onPick(n); onDismiss() } }
+                }
+            }
+        },
+        confirmButton = { TextButton({ onPick(null); onDismiss() }) { Text("Clear", color = C.Text2) } },
+        dismissButton = { TextButton(onDismiss) { Text("Close", color = C.Accent) } }
+    )
+}
+
 @Composable
 fun WorkoutDetailScreen(s: Screen.WorkoutDetail) {
     val nav = LocalNav.current
@@ -56,107 +157,208 @@ fun WorkoutDetailScreen(s: Screen.WorkoutDetail) {
     val lk = d.lookup()
     val st = d.settings
     val prs = remember(w, d.workouts.size) { workoutPrs(w, d.workouts, lk) }
-    val prSetIds = prs.map { it.setId }.toSet()
+    val prBySet = prs.groupBy { it.setId }.mapValues { e -> e.value.map { prLabel(it.kind) } }
     val number = d.workouts.sortedBy { it.startMs }.indexOfFirst { it.id == w.id } + 1
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    Scaffold(containerColor = C.Bg, topBar = {
-        TopBar(if (s.justFinished) "Workout Complete" else "Workout Detail", onBack = { nav.pop() }) {
-            IconButton({
-                ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareText(w, d)), "Share workout"))
-            }) { Icon(Icons.Default.Share, "Share") }
+    var effortDialog by remember { mutableStateOf(false) }
+    // Confetti plays once, the first time the page opens after finishing.
+    val celebrated = retain("celebrated") { mutableStateOf(false) }
+    val share = {
+        ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareText(w, d)), "Share workout"))
+    }
+    val groups = remember(w) { groupSets(listOf(w), lk).filterValues { it > 0 } }
+    val groupTotal = groups.values.sum().takeIf { it > 0 } ?: 1.0
+    val ms = remember(w) { muscleSets(listOf(w), lk) }
+    val maxMs = ms.values.maxOrNull() ?: 1.0
+
+    Surface(color = C.Bg, contentColor = C.Text) { Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 0.dp, bottom = 110.dp)
+        ) {
+            item { Spacer(Modifier.statusBarsPadding().height(72.dp)) }
+            if (s.justFinished) item {
+                // Greeting that rises in while the confetti bursts.
+                val enter = remember { androidx.compose.animation.core.Animatable(if (celebrated.value) 1f else 0f) }
+                LaunchedEffect(Unit) { enter.animateTo(1f, androidx.compose.animation.core.tween(420, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+                Column(
+                    Modifier.fillMaxWidth().padding(bottom = 22.dp).graphicsLayer {
+                        alpha = enter.value; translationY = (1f - enter.value) * 18.dp.toPx()
+                        val sc = 0.92f + 0.08f * enter.value; scaleX = sc; scaleY = sc
+                    },
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    val first = d.profile.name.trim().split(' ').firstOrNull().orEmpty().ifBlank { "athlete" }
+                    Text("Great work, $first", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(4.dp))
+                    val streak = weekStreak(d.workouts, st.firstDayOfWeek)
+                    Text("This is your ${ordinal(number)} workout" + if (streak > 1) " · 🔥 $streak week streak" else "",
+                        color = C.Text2, fontSize = 16.sp)
+                }
+            }
+            item {
+                // who and when
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { nav.popToRoot(); nav.tab = 2 }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(44.dp).clip(CircleShape).background(C.Surface2), contentAlignment = Alignment.Center) {
+                        Text(d.profile.name.take(1).uppercase(), fontWeight = FontWeight.Bold, color = C.Text2)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(d.profile.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text("Profile", color = C.Text2, fontSize = 15.sp)
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = C.Text2)
+                }
+                Spacer(Modifier.height(14.dp))
+                Text(w.name, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Schedule, null, tint = C.Text2, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("${Fmt.dateMed(w.startMs)}, ${Fmt.time(w.startMs)} · workout #$number", color = C.Text2, fontSize = 15.sp)
+                }
+                if (w.notes.isNotBlank()) Text(w.notes, fontSize = 15.sp, modifier = Modifier.padding(top = 10.dp))
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HighlightTile("PRs", prs.size.toString(), Icons.Default.EmojiEvents, C.Gold, Modifier.weight(1f))
+                    HighlightTile("Effort", w.effortScore()?.toString() ?: "–", Icons.Default.TrackChanges, C.Gold, Modifier.weight(1f), unit = "/ 10") { effortDialog = true }
+                    HighlightTile("Calories", w.estimatedKcal(d).toString(), Icons.Default.Bolt, C.Gold, Modifier.weight(1.1f), unit = "kcal")
+                }
+            }
+            item {
+                SectionLabel("Stats")
+                val reps = w.totalReps()
+                val vol = w.volumeKg(lk)
+                StatGrid(buildList {
+                    add("Total time" to Fmt.durationSec(w.durationMs))
+                    add("Exercises" to w.exercises.size.toString())
+                    add("Volume" to Fmt.bigWeight(vol, st.weightUnit))
+                    add("Sets" to w.setCount().toString())
+                    add("Reps" to reps.toString())
+                    w.avgHr?.let { add("Avg HR" to "$it bpm") }
+                    w.maxHr?.let { add("Max HR" to "$it bpm") }
+                })
+            }
+            if (groups.isNotEmpty()) item {
+                SectionLabel("Muscle distribution")
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).border(1.dp, C.Border, RoundedCornerShape(16.dp)).padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        groups.entries.sortedByDescending { it.value }.forEach { (g, v) ->
+                            Row {
+                                Text(g.label, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                                Text("${Math.round(v / groupTotal * 100)}%", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    Box(
+                        Modifier.weight(0.95f).clip(RoundedCornerShape(16.dp)).border(1.dp, C.Border, RoundedCornerShape(16.dp)).padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) { BodyHeatmap(ms.mapValues { (it.value / maxMs).toFloat() }, figureWidth = 70, showLabels = false) }
+                }
+            }
+            item { SectionLabel("Performed exercises") }
+            items(w.exercises, key = { it.id }) { we ->
+                val ex = lk[we.exerciseId]
+                Column(Modifier.padding(bottom = 22.dp)) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { nav.push(Screen.ExerciseDetail(ex.id)) },
+                        verticalAlignment = Alignment.CenterVertically) {
+                        ExerciseThumb(ex)
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(ex.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            if (we.supersetGroup != null) Text("Superset ${supersetLetter(we.supersetGroup)}", color = C.Text2, fontSize = 13.sp)
+                        }
+                    }
+                    if (we.notes.isNotBlank()) Text(we.notes, color = C.Text2, fontSize = 16.sp, modifier = Modifier.padding(top = 10.dp))
+                    Spacer(Modifier.height(8.dp))
+                    var n = 0
+                    we.sets.forEach { set ->
+                        if (set.type != SetType.WARMUP) n++
+                        Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val badgeColor = when (set.type) { SetType.WARMUP -> C.Warmup; SetType.DROP -> C.Drop; SetType.FAILURE -> C.Failure; else -> C.Text }
+                            Box(Modifier.size(26.dp).clip(RoundedCornerShape(6.dp)).background(C.Surface2), contentAlignment = Alignment.Center) {
+                                Text(if (set.type == SetType.NORMAL) "$n" else set.type.short, color = badgeColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            }
+                            Spacer(Modifier.width(16.dp))
+                            @OptIn(ExperimentalLayoutApi::class)
+                            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(setLine(set, ex.type, st) + (set.rpe?.let { "  @${Fmt.num(it, 1)}" } ?: ""), fontSize = 17.sp, color = C.Text)
+                                prBySet[set.id]?.forEach { label ->
+                                    Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.EmojiEvents, null, tint = C.Gold, modifier = Modifier.size(16.dp))
+                                        Text(" $label", color = C.Gold, fontSize = 15.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // floating top buttons
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp)) {
+            CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back") { nav.pop() }
+            Spacer(Modifier.weight(1f))
             Box {
-                IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "More") }
+                CircleIconButton(Icons.Default.MoreVert, "More") { menu = true }
                 DropdownMenu(menu, { menu = false }, containerColor = C.Surface2) {
                     MenuItem("Edit workout", Icons.Default.Edit) { menu = false; nav.push(Screen.WorkoutEdit(w.id)) }
-                    MenuItem("Repeat workout", Icons.Default.Replay) { menu = false; Repository.repeatWorkout(w.id).also { if (Repository.data.active != null) nav.push(Screen.ActiveWorkout) } }
+                    MenuItem("Rate effort", Icons.Default.TrackChanges) { menu = false; effortDialog = true }
                     MenuItem("Save as routine", Icons.Default.Assignment) { menu = false; Repository.saveWorkoutAsRoutine(w.id)?.let { nav.push(Screen.RoutineEditor(it)) } }
                     MenuItem("Delete workout", Icons.Default.Delete, C.Red) { menu = false; confirmDelete = true }
                 }
             }
         }
-    }) { pad ->
-        LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (s.justFinished) item {
-                Panel {
-                    Text("🎉 Great work!", style = MaterialTheme.typography.titleLarge)
-                    Text("That's workout #$number. ${if (prs.isNotEmpty()) "You set ${prs.size} new record${if (prs.size > 1) "s" else ""}!" else "Keep it going."}", color = C.Text2)
-                    val streak = weekStreak(d.workouts, st.firstDayOfWeek)
-                    if (streak > 1) Text("🔥 $streak week streak", color = C.Accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
-                }
-            }
-            item {
-                Text(w.name, style = MaterialTheme.typography.headlineMedium)
-                Text(Fmt.dateFull(w.startMs) + " · " + Fmt.time(w.startMs), color = C.Text2)
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (prs.isNotEmpty()) StatTile("PRs", prs.size.toString(), gold = true)
-                    StatTile("Duration", Fmt.duration(w.durationMs))
-                    StatTile("Volume", Fmt.bigWeight(w.volumeKg(lk), st.weightUnit))
-                    StatTile("Sets", w.setCount().toString())
-                    w.avgHr?.let { StatTile("Avg HR", "$it bpm") }
-                }
-                if (w.notes.isNotBlank()) Text(w.notes, modifier = Modifier.padding(top = 12.dp))
-            }
-            if (prs.isNotEmpty()) item {
-                Panel {
-                    Text("Personal Records", fontWeight = FontWeight.SemiBold)
-                    prs.forEach { p ->
-                        val ex = lk[p.exerciseId]
-                        val v = when (p.kind) {
-                            PrKind.REPS -> "${p.value.toInt()} reps"
-                            PrKind.DURATION -> Fmt.clock(p.value.toInt())
-                            PrKind.DISTANCE -> Fmt.dist(p.value, st.distanceUnit) + " " + st.distanceUnit.label
-                            else -> Fmt.weightU(p.value, st.weightUnit)
-                        }
-                        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.EmojiEvents, null, tint = C.Gold, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Column(Modifier.weight(1f)) { Text(ex.name, fontSize = 14.sp); Text(p.kind.label, color = C.Text2, fontSize = 12.sp) }
-                            Text(v, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            }
-            item {
-                val ms = muscleSets(listOf(w), lk)
-                val maxV = ms.values.maxOrNull() ?: 1.0
-                Panel {
-                    Text("Muscles worked", fontWeight = FontWeight.SemiBold)
-                    BodyHeatmap(ms.mapValues { (it.value / maxV).toFloat() })
-                }
-            }
-            items(w.exercises, key = { it.id }) { we ->
-                val ex = lk[we.exerciseId]
-                Panel(onClick = { nav.push(Screen.ExerciseDetail(ex.id)) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ExerciseAvatar(ex, 40.dp); Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(ex.name, color = C.Accent, fontWeight = FontWeight.SemiBold)
-                            if (we.supersetGroup != null) Text("Superset ${supersetLetter(we.supersetGroup)}", color = C.Text2, fontSize = 12.sp)
-                        }
-                    }
-                    if (we.notes.isNotBlank()) Text(we.notes, color = C.Text2, modifier = Modifier.padding(top = 6.dp))
-                    Spacer(Modifier.height(8.dp))
-                    Row { Text("SET", Modifier.width(48.dp), color = C.Text2, fontSize = 12.sp); Text("WEIGHT & REPS", color = C.Text2, fontSize = 12.sp) }
-                    var n = 0
-                    we.sets.forEach { set ->
-                        if (set.type != SetType.WARMUP) n++
-                        Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (set.type == SetType.NORMAL) "$n" else set.type.short, Modifier.width(48.dp), fontWeight = FontWeight.Bold,
-                                color = when (set.type) { SetType.WARMUP -> C.Warmup; SetType.DROP -> C.Drop; SetType.FAILURE -> C.Failure; else -> C.Text })
-                            Text(describeSet(set, ex.type, st))
-                            set.rpe?.let { Text("  @ RPE ${Fmt.num(it, 1)}", color = C.Text2, fontSize = 13.sp) }
-                            if (set.id in prSetIds) { Spacer(Modifier.width(6.dp)); Icon(Icons.Default.EmojiEvents, "PR", tint = C.Gold, modifier = Modifier.size(16.dp)) }
-                        }
-                    }
-                }
-            }
-            item { Spacer(Modifier.height(30.dp)) }
+
+        // floating action pill
+        Row(
+            Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(18.dp)
+                .clip(RoundedCornerShape(50)).background(C.Surface2).border(1.dp, C.Border, RoundedCornerShape(50)),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PillAction(Icons.Default.Replay, "Repeat") { Repository.repeatWorkout(w.id); if (Repository.data.active != null) nav.push(Screen.ActiveWorkout) }
+            Box(Modifier.width(1.dp).height(26.dp).background(C.Border))
+            PillAction(Icons.Default.Edit, "Edit") { nav.push(Screen.WorkoutEdit(w.id)) }
+            Box(Modifier.width(1.dp).height(26.dp).background(C.Border))
+            PillAction(Icons.Default.Share, "Share") { share() }
         }
-    }
+        if (s.justFinished && !celebrated.value) ConfettiBurst(Modifier.fillMaxSize()) { celebrated.value = true }
+    } }
+    if (effortDialog) EffortDialog(w.effort ?: w.effortScore(), { effortDialog = false }) { v -> Repository.saveWorkout(w.copy(effort = v)) }
     if (confirmDelete) ConfirmDialog("Delete workout?", "This can't be undone.", "Delete", true, { confirmDelete = false }) {
         Repository.deleteWorkout(w.id); nav.pop()
+    }
+}
+
+@Composable
+private fun PillAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Row(Modifier.clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, label, tint = C.Text, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** "80 kg × 11 reps" style line for the detail page. */
+private fun setLine(s: WorkoutSet, t: ExerciseType, st: Settings): String {
+    val w = s.weightKg?.let { Fmt.weight(it, st.weightUnit) + " " + st.weightUnit.label }
+    val reps = "${s.reps ?: 0} reps"
+    val dist = s.distanceKm?.let { Fmt.dist(it, st.distanceUnit) + " " + st.distanceUnit.label }
+    val time = s.durationSec?.let { Fmt.clock(it) }
+    return when (t) {
+        ExerciseType.WEIGHT_REPS -> "${w ?: "0 ${st.weightUnit.label}"} × $reps"
+        ExerciseType.REPS_ONLY -> reps
+        ExerciseType.WEIGHTED_BODYWEIGHT -> "+${w ?: "0"} × $reps"
+        ExerciseType.ASSISTED_BODYWEIGHT -> "−${w ?: "0"} × $reps"
+        ExerciseType.DURATION -> time ?: "0:00"
+        ExerciseType.DISTANCE_DURATION -> listOfNotNull(dist, time).joinToString(" · ")
+        ExerciseType.WEIGHT_DISTANCE -> listOfNotNull(w, dist).joinToString(" · ")
     }
 }
 

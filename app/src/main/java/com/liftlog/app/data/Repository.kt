@@ -256,7 +256,7 @@ object Repository {
     }
 
     /** Saves the active workout. Returns the saved workout id, or null if nothing was logged. */
-    fun finishWorkout(name: String, notes: String, updateRoutine: Boolean): String? {
+    fun finishWorkout(name: String, notes: String, updateRoutine: Boolean, effort: Int? = null): String? {
         val a = data.active ?: return null
         val cleaned = a.workout.exercises
             .map { we -> we.copy(sets = we.sets.filter { it.completed }) }
@@ -264,7 +264,7 @@ object Repository {
         if (cleaned.isEmpty()) return null
         val hr = HeartRateMonitor.endSession()
         val w = a.workout.copy(
-            name = name.ifBlank { a.workout.name }, notes = notes, endMs = System.currentTimeMillis(), exercises = cleaned,
+            name = name.ifBlank { a.workout.name }, notes = notes, endMs = System.currentTimeMillis(), exercises = cleaned, effort = effort,
             avgHr = hr.takeIf { it.isNotEmpty() }?.map { it.second }?.average()?.toInt(), maxHr = hr.maxOfOrNull { it.second },
         )
         update { d ->

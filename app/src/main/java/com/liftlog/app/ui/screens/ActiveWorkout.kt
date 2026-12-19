@@ -4,6 +4,7 @@ import android.app.Activity
 import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -225,6 +226,7 @@ fun FinishWorkoutScreen() {
     var notes by remember { mutableStateOf(w.notes) }
     val routine = d.routines.firstOrNull { it.id == w.routineId }
     var updateRoutine by remember { mutableStateOf(false) }
+    var effort by remember { mutableStateOf<Int?>(null) }
     val incomplete = w.exercises.sumOf { we -> we.sets.count { !it.completed } }
     val now = rememberNow()
     Scaffold(containerColor = C.Bg, topBar = { TopBar("Save Workout", onBack = { nav.pop() }) }) { pad ->
@@ -243,6 +245,13 @@ fun FinishWorkoutScreen() {
             Spacer(Modifier.height(16.dp))
             OutlinedTextField(notes, { notes = it }, label = { Text("Description") }, placeholder = { Text("How did your workout go?") },
                 minLines = 3, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(16.dp))
+            Text("How hard was it?", fontWeight = FontWeight.SemiBold)
+            Text("Optional · 1 is easy, 10 is all-out", color = C.Text2, fontSize = 13.sp)
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                (1..10).forEach { n -> Chip("$n", effort == n) { effort = if (effort == n) null else n } }
+            }
             if (routine != null) {
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { updateRoutine = !updateRoutine }.padding(vertical = 4.dp),
@@ -260,7 +269,7 @@ fun FinishWorkoutScreen() {
             }
             Spacer(Modifier.height(24.dp))
             PrimaryButton("Save Workout", Modifier.fillMaxWidth(), icon = Icons.Default.Check) {
-                val id = com.liftlog.app.data.Repository.finishWorkout(name, notes, updateRoutine)
+                val id = com.liftlog.app.data.Repository.finishWorkout(name, notes, updateRoutine, effort)
                 if (id != null) { nav.popToRoot(); nav.push(Screen.WorkoutDetail(id, justFinished = true)) }
             }
         }

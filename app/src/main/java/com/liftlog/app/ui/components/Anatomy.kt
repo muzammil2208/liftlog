@@ -102,13 +102,15 @@ private fun Figure(shapes: List<AnatomyShapes.Shape>, intensity: Map<Muscle, Flo
 
 /** Front and back anatomical figure; each muscle is shaded by its intensity (0..1). */
 @Composable
-fun BodyHeatmap(intensity: Map<Muscle, Float>, modifier: Modifier = Modifier, figureWidth: Int = 140) {
+fun BodyHeatmap(intensity: Map<Muscle, Float>, modifier: Modifier = Modifier, figureWidth: Int = 140, showLabels: Boolean = true) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         listOf("Front" to AnatomyShapes.front, "Back" to AnatomyShapes.back).forEach { (label, shapes) ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Figure(shapes, intensity, Modifier.width(figureWidth.dp).height((figureWidth * BOX_H / BOX_W).dp))
-                Spacer(Modifier.height(4.dp))
-                Text(label, color = C.Text2, fontSize = 12.sp)
+                if (showLabels) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(label, color = C.Text2, fontSize = 12.sp)
+                }
             }
         }
     }
