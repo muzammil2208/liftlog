@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LiftLog</string>
+    <string name="w_streak_desc">Your weekly workout streak</string>
+    <string name="w_streak_label">Streak</string>
+    <string name="w_rest_desc">Live rest countdown with +15 / -15 / skip</string>
+    <string name="w_rest_label">Rest Timer</string>
+    <string name="w_calendar_stats_desc">This month\'s training days and totals</string>
+    <string name="w_calendar_stats_label">Calendar &amp; Stats</string>
+    <string name="w_weekly_stats_desc">This week\'s workouts, time, volume and sets</string>
+    <string name="w_weekly_stats_label">Weekly Stats</string>
+    <string name="w_day_routine_desc">Start your next (or a chosen) routine in one tap</string>
+    <string name="w_day_routine_label">Routine</string>
+    <string name="w_last_routines_desc">Your routines with start buttons</string>
+    <string name="w_last_routines_label">Routines</string>
+    <string name="w_last_workouts_desc">Your latest workouts</string>
+    <string name="w_last_workouts_label">Recent Workouts</string>
+    <string name="w_calendar_desc">Month view of the days you trained</string>
+    <string name="w_calendar_label">Calendar</string>
+    <string name="w_quick_access_desc">Start or resume a workout</string>
+    <string name="w_quick_access_label">Quick Start</string>
+    <string name="w_chart_desc">Weekly volume, time or reps chart</string>
+    <string name="w_chart_label">Progress Chart</string>
+</resources>

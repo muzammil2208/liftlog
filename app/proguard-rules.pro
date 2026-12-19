@@ -1,0 +1,5 @@
+-keepattributes *Annotation*, InnerClasses
+-keep,includedescriptorclasses class com.liftlog.app.**$$serializer { *; }
+-keepclassmembers class com.liftlog.app.** { *** Companion; }
+-keepclasseswithmembers class com.liftlog.app.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.liftlog.app.widget.** { *; }
