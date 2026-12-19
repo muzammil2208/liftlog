@@ -22,7 +22,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.liftlog.app.data.Muscle
 import com.liftlog.app.ui.theme.C
 import kotlin.math.PI
 import kotlin.math.cos
@@ -191,59 +190,5 @@ fun RadarChart(labels: List<String>, current: List<Double>, previous: List<Doubl
         }
         poly(previous, C.Text3)
         poly(current, C.Accent)
-    }
-}
-
-private data class Region(val muscle: Muscle?, val l: Float, val t: Float, val r: Float, val b: Float)
-
-private val front = listOf(
-    Region(null, 41f, 2f, 59f, 22f),
-    Region(Muscle.NECK, 45f, 21f, 55f, 28f),
-    Region(Muscle.TRAPS, 36f, 26f, 64f, 31f),
-    Region(Muscle.SHOULDERS, 21f, 30f, 35f, 46f), Region(Muscle.SHOULDERS, 65f, 30f, 79f, 46f),
-    Region(Muscle.CHEST, 36f, 32f, 49.5f, 50f), Region(Muscle.CHEST, 50.5f, 32f, 64f, 50f),
-    Region(Muscle.BICEPS, 18f, 47f, 30f, 70f), Region(Muscle.BICEPS, 70f, 47f, 82f, 70f),
-    Region(Muscle.FOREARMS, 13f, 72f, 26f, 100f), Region(Muscle.FOREARMS, 74f, 72f, 87f, 100f),
-    Region(Muscle.ABS, 42f, 52f, 58f, 92f),
-    Region(Muscle.OBLIQUES, 35f, 52f, 41f, 90f), Region(Muscle.OBLIQUES, 59f, 52f, 65f, 90f),
-    Region(Muscle.ABDUCTORS, 29f, 94f, 33.5f, 122f), Region(Muscle.ABDUCTORS, 66.5f, 94f, 71f, 122f),
-    Region(Muscle.QUADS, 34f, 96f, 48f, 146f), Region(Muscle.QUADS, 52f, 96f, 66f, 146f),
-    Region(Muscle.ADDUCTORS, 46f, 96f, 54f, 120f),
-    Region(Muscle.CALVES, 35f, 154f, 47f, 192f), Region(Muscle.CALVES, 53f, 154f, 65f, 192f),
-)
-
-private val back = listOf(
-    Region(null, 41f, 2f, 59f, 22f),
-    Region(Muscle.NECK, 45f, 21f, 55f, 26f),
-    Region(Muscle.TRAPS, 35f, 25f, 65f, 43f),
-    Region(Muscle.SHOULDERS, 21f, 30f, 34f, 46f), Region(Muscle.SHOULDERS, 66f, 30f, 79f, 46f),
-    Region(Muscle.UPPER_BACK, 36f, 44f, 64f, 56f),
-    Region(Muscle.LATS, 34f, 56f, 49.5f, 80f), Region(Muscle.LATS, 50.5f, 56f, 66f, 80f),
-    Region(Muscle.TRICEPS, 18f, 47f, 30f, 70f), Region(Muscle.TRICEPS, 70f, 47f, 82f, 70f),
-    Region(Muscle.FOREARMS, 13f, 72f, 26f, 100f), Region(Muscle.FOREARMS, 74f, 72f, 87f, 100f),
-    Region(Muscle.LOWER_BACK, 41f, 81f, 59f, 94f),
-    Region(Muscle.GLUTES, 33f, 95f, 49.5f, 118f), Region(Muscle.GLUTES, 50.5f, 95f, 67f, 118f),
-    Region(Muscle.HAMSTRINGS, 34f, 120f, 48.5f, 150f), Region(Muscle.HAMSTRINGS, 51.5f, 120f, 66f, 150f),
-    Region(Muscle.CALVES, 35f, 154f, 47f, 192f), Region(Muscle.CALVES, 53f, 154f, 65f, 192f),
-)
-
-/** Front and back body figure; each muscle is tinted by its intensity (0..1). */
-@Composable
-fun BodyHeatmap(intensity: Map<Muscle, Float>, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        listOf("Front" to front, "Back" to back).forEach { (label, regions) ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Canvas(Modifier.width(130.dp).height(260.dp)) {
-                    val sx = size.width / 100f
-                    val sy = size.height / 200f
-                    for (rg in regions) {
-                        val v = rg.muscle?.let { intensity[it] } ?: 0f
-                        val col = if (rg.muscle == null) C.Surface3 else if (v <= 0f) C.Surface2 else lerp(Color(0xFF5A2A12), C.Accent, v.coerceIn(0f, 1f))
-                        drawRoundRect(col, Offset(rg.l * sx, rg.t * sy), Size((rg.r - rg.l) * sx, (rg.b - rg.t) * sy), CornerRadius(5.dp.toPx()))
-                    }
-                }
-                Text(label, color = C.Text2, fontSize = 12.sp)
-            }
-        }
     }
 }

@@ -149,7 +149,7 @@ class WorkoutService : Service() {
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
             .setContentIntent(openIntent())
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .setColor(0xFFFF6A1F.toInt())
+            .setColor(0xFFE8303A.toInt())
         if (a == null) return b.setContentTitle("LiftLog").build()
         val bpm = HeartRateMonitor.state.value.bpm
         val hr = bpm?.let { " · ♥ $it" } ?: ""

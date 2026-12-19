@@ -46,7 +46,7 @@ import java.util.Calendar
 
 private val Bg = Color(0xFF17171A)
 private val Bg2 = Color(0xFF232327)
-private val Accent = Color(0xFFFF6A1F)
+private val Accent = Color(0xFFE8303A)
 private val White = Color(0xFFF4F4F5)
 private val Grey = Color(0xFF9C9CA3)
 

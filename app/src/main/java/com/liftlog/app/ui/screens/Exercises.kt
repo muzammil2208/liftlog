@@ -227,9 +227,17 @@ fun ExerciseDetailScreen(id: String) {
         }
     }) { pad ->
         Column(Modifier.padding(pad)) {
-            TabRow(tab, containerColor = C.Bg, contentColor = C.Accent) {
-                listOf("Summary", "History", "Records", "Notes").forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t, maxLines = 1, softWrap = false, fontSize = 14.sp) }) }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                listOf("Summary", "History", "Records", "Notes").forEachIndexed { i, t ->
+                    Column(Modifier.weight(1f).clickable { tab = i }.padding(top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(t, maxLines = 1, fontSize = 15.sp, fontWeight = if (tab == i) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (tab == i) C.Accent else C.Text2)
+                        Spacer(Modifier.height(8.dp))
+                        Box(Modifier.fillMaxWidth(0.7f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(if (tab == i) C.Accent else Color.Transparent))
+                    }
+                }
             }
+            HorizontalDivider(color = C.Surface2)
             when (tab) {
                 0 -> ExerciseSummary(ex, history, d)
                 1 -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -307,6 +315,13 @@ private fun ExerciseSummary(ex: Exercise, history: List<Pair<Workout, List<Worko
                 Text("Primary: ${ex.primary.label}", color = C.Text2, fontSize = 13.sp)
                 if (ex.secondary.isNotEmpty()) Text("Secondary: ${ex.secondary.joinToString { it.label }}", color = C.Text2, fontSize = 13.sp)
             }
+        }
+        Spacer(Modifier.height(16.dp))
+        Panel {
+            Text("Muscles worked", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(10.dp))
+            BodyHeatmap(buildMap { ex.secondary.forEach { put(it, 0.45f) }; put(ex.primary, 1f) }, figureWidth = 130)
+            MuscleLegend(listOf(ex.primary), ex.secondary)
         }
         Spacer(Modifier.height(18.dp))
         Segmented(Range.entries, range, { it.label }) { range = it }
@@ -387,7 +402,5 @@ private fun ExerciseNotesTab(ex: Exercise, d: AppData) {
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(text, { text = it; Repository.setExerciseNotes(ex.id, it) }, minLines = 6, modifier = Modifier.fillMaxWidth(),
             placeholder = { Text("e.g. Seat on 4, grip just outside shoulders") })
-        SectionTitle("Muscles worked")
-        BodyHeatmap(buildMap { put(ex.primary, 1f); ex.secondary.forEach { put(it, 0.5f) } })
     }
 }
