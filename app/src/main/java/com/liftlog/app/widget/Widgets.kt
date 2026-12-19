@@ -44,11 +44,13 @@ import java.util.Calendar
 
 /* ------------------------------ shared ------------------------------ */
 
-private val Bg = Color(0xFF17171A)
-private val Bg2 = Color(0xFF232327)
+private val Bg = Color(0xFF1A1C1F)  // Nothing OS icon/widget black
+private val Bg2 = Color(0xFF2C2E33)
+private val Light = Color(0xFFE8EBF0)
+private val OnLight = Color(0xFF181B20)
 private val Accent = Color(0xFFE8303A)
-private val White = Color(0xFFF4F4F5)
-private val Grey = Color(0xFF9C9CA3)
+private val White = Color(0xFFE8EBF0)
+private val Grey = Color(0xFFAFB9C6)
 
 private fun txt(c: Color = White, size: TextUnit = 13.sp, bold: Boolean = false, align: TextAlign = TextAlign.Start) =
     TextStyle(color = ColorProvider(c), fontSize = size, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, textAlign = align)
@@ -64,10 +66,22 @@ fun appIntent(ctx: Context, action: String, extra: String? = null): Intent =
 
 private fun open(ctx: Context, action: String = MainActivity.ACTION_OPEN, extra: String? = null): Action = actionStartActivity(appIntent(ctx, action, extra))
 
+/** Short formats so numbers fit small widgets: "8h 48m", "41.1k kg". */
+private fun wDur(ms: Long): String {
+    val min = (ms / 60000).toInt()
+    return if (min >= 60) "${min / 60}h ${min % 60}m" else "${min}m"
+}
+
+private fun wKg(kg: Double, u: WeightUnit): String {
+    val v = Units.toDisplay(kg, u)
+    val n = if (v >= 10_000) "%.1fk".format(v / 1000) else "%,d".format(v.toInt())
+    return "$n ${u.label}"
+}
+
 @Composable
-private fun WidgetBox(onClick: Action? = null, content: @Composable ColumnScope.() -> Unit) {
+private fun WidgetBox(onClick: Action? = null, pad: androidx.compose.ui.unit.Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        GlanceModifier.fillMaxSize().cornerRadius(20.dp).background(Bg).padding(12.dp)
+        GlanceModifier.fillMaxSize().cornerRadius(26.dp).background(Bg).padding(horizontal = 16.dp, vertical = pad)
             .let { if (onClick != null) it.clickable(onClick) else it },
         content = content
     )
@@ -77,17 +91,17 @@ private fun WidgetBox(onClick: Action? = null, content: @Composable ColumnScope.
 private fun Header(title: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Image(ImageProvider(R.drawable.ic_stat_lift), null, GlanceModifier.size(14.dp), colorFilter = ColorFilter.tint(ColorProvider(Accent)))
-        Spacer(GlanceModifier.width(5.dp))
-        Text(title, style = txt(Grey, 12.sp))
+        Spacer(GlanceModifier.width(6.dp))
+        Text(title, style = txt(Grey, 12.sp), maxLines = 1)
     }
 }
 
 @Composable
 private fun Btn(text: String, action: Action, modifier: GlanceModifier = GlanceModifier, filled: Boolean = true) {
     Box(
-        modifier.cornerRadius(10.dp).background(if (filled) Accent else Bg2).padding(horizontal = 10.dp, vertical = 7.dp).clickable(action),
+        modifier.cornerRadius(50.dp).background(if (filled) Light else Bg2).padding(horizontal = 12.dp, vertical = 8.dp).clickable(action),
         contentAlignment = Alignment.Center
-    ) { Text(text, style = txt(White, 13.sp, true, TextAlign.Center), maxLines = 1) }
+    ) { Text(text, style = txt(if (filled) OnLight else White, 13.sp, true, TextAlign.Center), maxLines = 1) }
 }
 
 @Composable
@@ -124,7 +138,7 @@ class StreakWidget : LiftWidget() {
         val streak = weekStreak(d.workouts, st.firstDayOfWeek)
         val thisWeek = d.workouts.count { it.startMs >= Cal.startOfWeek(System.currentTimeMillis(), st.firstDayOfWeek) }
         val small = LocalSize.current.height < 110.dp
-        WidgetBox(open(ctx, MainActivity.ACTION_OPEN, "calendar")) {
+        WidgetBox(open(ctx, MainActivity.ACTION_OPEN, "calendar"), pad = if (small) 10.dp else 16.dp) {
             if (!small) Header("Streak")
             Spacer(GlanceModifier.defaultWeight())
             Text("🔥 $streak week${if (streak == 1) "" else "s"}", style = txt(White, if (small) 18.sp else 22.sp, true), maxLines = 1)
@@ -146,12 +160,12 @@ class RestWidget : LiftWidget() {
             when {
                 rest != null -> {
                     AndroidRemoteViews(chrono(rest, true, 30f), GlanceModifier.height(42.dp))
-                    Spacer(GlanceModifier.height(6.dp))
+                    Spacer(GlanceModifier.height(10.dp))
                     Row(GlanceModifier.fillMaxWidth()) {
                         Btn("-15", actionRunCallback<RestAction>(actionParametersOf(RestAction.DELTA to -15)), GlanceModifier.defaultWeight(), false)
-                        Spacer(GlanceModifier.width(6.dp))
+                        Spacer(GlanceModifier.width(8.dp))
                         Btn("+15", actionRunCallback<RestAction>(actionParametersOf(RestAction.DELTA to 15)), GlanceModifier.defaultWeight(), false)
-                        Spacer(GlanceModifier.width(6.dp))
+                        Spacer(GlanceModifier.width(8.dp))
                         Btn("Skip", actionRunCallback<RestAction>(actionParametersOf(RestAction.DELTA to 0)), GlanceModifier.defaultWeight())
                     }
                 }
@@ -161,7 +175,7 @@ class RestWidget : LiftWidget() {
                 }
                 else -> {
                     Text("No workout running", style = txt(White, 15.sp, true))
-                    Spacer(GlanceModifier.height(6.dp))
+                    Spacer(GlanceModifier.height(10.dp))
                     Btn("Start workout", open(ctx, MainActivity.ACTION_START_EMPTY), GlanceModifier.fillMaxWidth())
                 }
             }
@@ -180,35 +194,60 @@ class RestAction : ActionCallback {
 
 /* ------------------------ 3. Calendar + stats --------------------- */
 
-@Composable
-private fun MiniMonth(d: AppData, modifier: GlanceModifier = GlanceModifier, cell: Int = 18) {
+/** Month grid drawn as an image so it always scales to fit the widget. */
+private fun monthBitmap(ctx: Context, d: AppData, wDp: Float, hDp: Float): Bitmap {
+    val dm = ctx.resources.displayMetrics.density
+    val w = (wDp * dm).toInt().coerceIn(80, 900)
+    val h = (hDp * dm).toInt().coerceIn(80, 900)
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
     val st = d.settings
     val month = Cal.startOfMonth(System.currentTimeMillis())
     val next = Cal.addMonths(month, 1)
-    val days = d.workouts.map { Cal.startOfDay(it.startMs) }.toSet()
+    val first = Cal.startOfWeek(month, st.firstDayOfWeek)
+    var rows = 0
+    run { var x = first; while (x < next) { rows++; x = Cal.addWeeks(x, 1) } }
+    val trained = d.workouts.map { Cal.startOfDay(it.startMs) }.toSet()
     val today = Cal.startOfDay(System.currentTimeMillis())
-    Column(modifier) {
-        Text(Fmt.month(month), style = txt(White, 12.sp, true))
-        Row { Cal.dayOfWeekLetters(st.firstDayOfWeek).forEach { Text(it, GlanceModifier.width(cell.dp), style = txt(Grey, 9.sp, align = TextAlign.Center)) } }
-        var day = Cal.startOfWeek(month, st.firstDayOfWeek)
-        while (day < next) {
-            Row {
-                repeat(7) {
-                    val dd = day
-                    val inMonth = dd in month until next
-                    val mark = dd in days
-                    Box(
-                        GlanceModifier.size(cell.dp).padding(1.dp).cornerRadius((cell / 2).dp)
-                            .background(if (mark && inMonth) Accent else if (dd == today) Bg2 else Bg),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (inMonth) Text(Calendar.getInstance().apply { timeInMillis = dd }.get(Calendar.DAY_OF_MONTH).toString(),
-                            style = txt(if (mark) White else Grey, 9.sp, mark, TextAlign.Center))
-                    }
-                    day = Cal.addDays(day, 1)
+    val cell = minOf(w / 7f, h / (rows + 0.8f))
+    val gridW = cell * 7
+    val left = (w - gridW) / 2
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    // weekday letters
+    p.textSize = cell * 0.36f; p.color = Grey.toArgb(); p.isFakeBoldText = false
+    Cal.dayOfWeekLetters(st.firstDayOfWeek).forEachIndexed { i, l -> c.drawText(l, left + cell * i + cell / 2, cell * 0.55f, p) }
+    val top = cell * 0.8f
+    var day = first
+    var row = 0
+    while (day < next) {
+        for (col in 0 until 7) {
+            val dd = Cal.addDays(day, col)
+            if (dd in month until next) {
+                val cx = left + cell * col + cell / 2
+                val cy = top + cell * row + cell / 2
+                val mark = dd in trained
+                if (mark || dd == today) {
+                    p.color = if (mark) Accent.toArgb() else Bg2.toArgb()
+                    c.drawCircle(cx, cy, cell * 0.42f, p)
                 }
+                p.color = if (mark) White.toArgb() else Grey.toArgb()
+                p.isFakeBoldText = mark
+                p.textSize = cell * 0.4f
+                c.drawText(Calendar.getInstance().apply { timeInMillis = dd }.get(Calendar.DAY_OF_MONTH).toString(), cx, cy + p.textSize * 0.36f, p)
             }
         }
+        day = Cal.addWeeks(day, 1); row++
+    }
+    return bmp
+}
+
+@Composable
+private fun MiniMonth(ctx: Context, d: AppData, modifier: GlanceModifier, wDp: Float, hDp: Float) {
+    Column(modifier) {
+        Text(Fmt.month(Cal.startOfMonth(System.currentTimeMillis())), style = txt(White, 13.sp, true), maxLines = 1)
+        Spacer(GlanceModifier.height(6.dp))
+        Image(ImageProvider(monthBitmap(ctx, d, wDp, hDp)), "Training days this month",
+            GlanceModifier.fillMaxWidth().defaultWeight(), contentScale = androidx.glance.layout.ContentScale.Fit)
     }
 }
 
@@ -216,22 +255,19 @@ class CalendarStatsWidget : LiftWidget() {
     @Composable override fun Content(ctx: Context, d: AppData) {
         val lk = d.lookup()
         val ws = inRange(d.workouts, Cal.startOfMonth(System.currentTimeMillis()))
+        val sz = LocalSize.current
+        val calW = (sz.width.value - 32) * 0.44f
         WidgetBox(open(ctx, MainActivity.ACTION_OPEN, "calendar")) {
             Row(GlanceModifier.fillMaxSize()) {
-                MiniMonth(d, cell = 17)
-                Spacer(GlanceModifier.width(12.dp))
+                MiniMonth(ctx, d, GlanceModifier.width(calW.dp).fillMaxHeight(), calW, sz.height.value - 60)
+                Spacer(GlanceModifier.width(14.dp))
                 Column(GlanceModifier.defaultWeight()) {
                     Header("This month")
-                    Spacer(GlanceModifier.height(6.dp))
-                    Row(GlanceModifier.fillMaxWidth()) {
-                        Stat("Workouts", ws.size.toString(), GlanceModifier.defaultWeight())
-                        Stat("Duration", Fmt.duration(ws.sumOf { it.durationMs }), GlanceModifier.defaultWeight())
-                    }
-                    Spacer(GlanceModifier.height(4.dp))
-                    Row(GlanceModifier.fillMaxWidth()) {
-                        Stat("Volume", Fmt.bigWeight(ws.sumOf { it.volumeKg(lk) }, d.settings.weightUnit), GlanceModifier.defaultWeight())
-                        Stat("Streak", "🔥 ${weekStreak(d.workouts, d.settings.firstDayOfWeek)} wk", GlanceModifier.defaultWeight())
-                    }
+                    Spacer(GlanceModifier.height(10.dp))
+                    StatRow(listOf("Workouts" to ws.size.toString(), "Time" to wDur(ws.sumOf { it.durationMs })), 14)
+                    Spacer(GlanceModifier.height(10.dp))
+                    StatRow(listOf("Volume" to wKg(ws.sumOf { it.volumeKg(lk) }, d.settings.weightUnit),
+                        "Streak" to "${weekStreak(d.workouts, d.settings.firstDayOfWeek)} wk"), 14)
                 }
             }
         }
@@ -239,10 +275,20 @@ class CalendarStatsWidget : LiftWidget() {
 }
 
 @Composable
-private fun Stat(label: String, value: String, modifier: GlanceModifier = GlanceModifier) {
-    Column(modifier.padding(bottom = 2.dp)) {
-        Text(label, style = txt(Grey, 10.sp), maxLines = 1)
-        Text(value, style = txt(White, 14.sp, true), maxLines = 1)
+private fun Stat(label: String, value: String, modifier: GlanceModifier = GlanceModifier, valueSize: Int = 15) {
+    Column(modifier) {
+        Text(label, style = txt(Grey, 11.sp), maxLines = 1)
+        Text(value, style = txt(White, valueSize.sp, true), maxLines = 1)
+    }
+}
+
+/** Stats side by side with a clear gap between them. */
+@Composable
+private fun StatRow(stats: List<Pair<String, String>>, valueSize: Int = 15) {
+    Row(GlanceModifier.fillMaxWidth()) {
+        stats.forEachIndexed { i, (k, v) ->
+            Stat(k, v, GlanceModifier.defaultWeight().padding(start = if (i > 0) 8.dp else 0.dp), valueSize)
+        }
     }
 }
 
@@ -255,26 +301,25 @@ class WeeklyStatsWidget : LiftWidget() {
         val start = Cal.startOfWeek(System.currentTimeMillis(), st.firstDayOfWeek)
         val ws = inRange(d.workouts, start)
         val trained = ws.map { Cal.startOfDay(it.startMs) }.toSet()
-        WidgetBox(open(ctx, MainActivity.ACTION_OPEN, "stats")) {
-            val wide = LocalSize.current.width >= 240.dp
+        WidgetBox(open(ctx, MainActivity.ACTION_OPEN, "stats"), pad = 12.dp) {
             Header("This week")
-            Spacer(GlanceModifier.height(4.dp))
+            Spacer(GlanceModifier.height(6.dp))
             Row(GlanceModifier.fillMaxWidth()) {
                 Cal.dayOfWeekLetters(st.firstDayOfWeek).forEachIndexed { i, l ->
                     val on = Cal.addDays(start, i) in trained
-                    Box(GlanceModifier.defaultWeight().height(20.dp).padding(1.dp).cornerRadius(10.dp).background(if (on) Accent else Bg2), contentAlignment = Alignment.Center) {
-                        Text(l, style = txt(if (on) White else Grey, 9.sp, on, TextAlign.Center))
+                    Box(GlanceModifier.defaultWeight().padding(horizontal = 2.dp)) {
+                        Box(GlanceModifier.fillMaxWidth().height(20.dp).cornerRadius(10.dp).background(if (on) Accent else Bg2), contentAlignment = Alignment.Center) {
+                            Text(l, style = txt(if (on) White else Grey, 10.sp, on, TextAlign.Center))
+                        }
                     }
                 }
             }
             Spacer(GlanceModifier.defaultWeight())
-            val stats = listOf("Workouts" to "${ws.size}/${d.profile.weeklyGoal}", "Time" to Fmt.duration(ws.sumOf { it.durationMs }),
-                "Sets" to ws.sumOf { it.setCount() }.toString(), "Volume" to Fmt.bigWeight(ws.sumOf { it.volumeKg(lk) }, st.weightUnit))
-            if (wide) Row(GlanceModifier.fillMaxWidth()) { stats.forEach { (k, v) -> Stat(k, v, GlanceModifier.defaultWeight()) } }
-            else {
-                Row(GlanceModifier.fillMaxWidth()) { stats.take(2).forEach { (k, v) -> Stat(k, v, GlanceModifier.defaultWeight()) } }
-                Row(GlanceModifier.fillMaxWidth()) { stats.drop(2).forEach { (k, v) -> Stat(k, v, GlanceModifier.defaultWeight()) } }
-            }
+            val stats = listOf("Workouts" to "${ws.size}/${d.profile.weeklyGoal}", "Time" to wDur(ws.sumOf { it.durationMs }),
+                "Sets" to ws.sumOf { it.setCount() }.toString(), "Volume" to wKg(ws.sumOf { it.volumeKg(lk) }, st.weightUnit))
+            StatRow(stats.take(2), 14)
+            Spacer(GlanceModifier.height(4.dp))
+            StatRow(stats.drop(2), 14)
         }
     }
 }
@@ -295,8 +340,9 @@ class DayRoutineWidget : LiftWidget() {
                 Text("Create one in the app", style = txt(Grey, 12.sp))
             } else {
                 Text(r.name, style = txt(White, 17.sp, true), maxLines = 1)
+                Spacer(GlanceModifier.height(2.dp))
                 Text(r.exercises.joinToString(", ") { lk[it.exerciseId].name }.ifEmpty { "No exercises" }, style = txt(Grey, 12.sp), maxLines = 2)
-                Spacer(GlanceModifier.height(6.dp))
+                Spacer(GlanceModifier.height(10.dp))
                 if (d.active == null) Btn("Start routine", open(ctx, MainActivity.ACTION_START_ROUTINE, r.id), GlanceModifier.fillMaxWidth())
                 else Btn("Resume workout", open(ctx, MainActivity.ACTION_OPEN_WORKOUT), GlanceModifier.fillMaxWidth())
             }
@@ -314,12 +360,13 @@ class LastRoutinesWidget : LiftWidget() {
         val lastMs = d.workouts.filter { it.routineId != null }.groupBy { it.routineId }.mapValues { e -> e.value.maxOf { it.startMs } }
         WidgetBox {
             Header("Routines")
-            Spacer(GlanceModifier.height(6.dp))
+            Spacer(GlanceModifier.height(8.dp))
             if (ordered.isEmpty()) Text("No routines yet", style = txt(Grey, 13.sp))
-            LazyColumn {
-                items(ordered.take(8), itemId = { it.id.hashCode().toLong() }) { r ->
-                    Row(GlanceModifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(GlanceModifier.defaultWeight().clickable(open(ctx, MainActivity.ACTION_OPEN, "workout"))) {
+            val fitR = ((LocalSize.current.height.value - 50) / 52).toInt().coerceIn(1, 6)
+            Column {
+                ordered.take(fitR).forEach { r ->
+                    Row(GlanceModifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(GlanceModifier.defaultWeight().padding(end = 10.dp).clickable(open(ctx, MainActivity.ACTION_OPEN, "workout"))) {
                             Text(r.name, style = txt(White, 14.sp, true), maxLines = 1)
                             Text(lastMs[r.id]?.let { "Last: " + Fmt.relative(it) } ?: "${r.exercises.size} exercises", style = txt(Grey, 11.sp), maxLines = 1)
                         }
@@ -340,14 +387,17 @@ class LastWorkoutsWidget : LiftWidget() {
             Header("Recent workouts")
             Spacer(GlanceModifier.height(6.dp))
             if (d.workouts.isEmpty()) Text("No workouts yet", style = txt(Grey, 13.sp))
-            LazyColumn {
-                items(d.workouts.take(6), itemId = { it.id.hashCode().toLong() }) { w ->
-                    Column(GlanceModifier.fillMaxWidth().padding(vertical = 4.dp).clickable(open(ctx, MainActivity.ACTION_OPEN_DETAIL, w.id))) {
+            val fitW = ((LocalSize.current.height.value - 50) / 46).toInt().coerceIn(1, 6)
+            Column {
+                d.workouts.take(fitW).forEach { w ->
+                    Column(GlanceModifier.fillMaxWidth().padding(vertical = 3.dp).clickable(open(ctx, MainActivity.ACTION_OPEN_DETAIL, w.id))) {
                         Row(GlanceModifier.fillMaxWidth()) {
-                            Text(w.name, GlanceModifier.defaultWeight(), style = txt(White, 14.sp, true), maxLines = 1)
+                            Text(w.name, GlanceModifier.defaultWeight().padding(end = 8.dp), style = txt(White, 14.sp, true), maxLines = 1)
                             Text(Fmt.relative(w.startMs), style = txt(Grey, 11.sp))
                         }
-                        Text("${Fmt.duration(w.durationMs)} · ${Fmt.bigWeight(w.volumeKg(lk), d.settings.weightUnit)} · ${w.exercises.size} exercises", style = txt(Grey, 11.sp), maxLines = 1)
+                        val vol = w.volumeKg(lk)
+                        Text(listOfNotNull(wDur(w.durationMs), if (vol > 0) wKg(vol, d.settings.weightUnit) else null,
+                            "${w.exercises.size} exercise${if (w.exercises.size == 1) "" else "s"}").joinToString(" · "), style = txt(Grey, 11.sp), maxLines = 1)
                     }
                 }
             }
@@ -360,8 +410,9 @@ class LastWorkoutsWidget : LiftWidget() {
 class CalendarWidget : LiftWidget() {
     @Composable override fun Content(ctx: Context, d: AppData) {
         val size = LocalSize.current
-        val cell = ((size.width.value - 24) / 7).toInt().coerceIn(14, 34)
-        WidgetBox(open(ctx, MainActivity.ACTION_OPEN, "calendar")) { MiniMonth(d, cell = cell) }
+        WidgetBox(open(ctx, MainActivity.ACTION_OPEN, "calendar")) {
+            MiniMonth(ctx, d, GlanceModifier.fillMaxSize(), size.width.value - 32, size.height.value - 60)
+        }
     }
 }
 
@@ -373,9 +424,9 @@ class QuickAccessWidget : LiftWidget() {
         WidgetBox {
             if (d.active != null) {
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(GlanceModifier.defaultWeight()) {
+                    Column(GlanceModifier.defaultWeight().padding(end = 10.dp)) {
                         Text(d.active.workout.name, style = txt(White, 14.sp, true), maxLines = 1)
-                        AndroidRemoteViews(chrono(d.active.workout.startMs, false, 18f), GlanceModifier.height(26.dp))
+                        AndroidRemoteViews(chrono(d.active.workout.startMs, false, 18f), GlanceModifier.height(30.dp))
                     }
                     Btn("Resume", open(ctx, MainActivity.ACTION_OPEN_WORKOUT))
                 }
@@ -386,10 +437,10 @@ class QuickAccessWidget : LiftWidget() {
                 Row(GlanceModifier.fillMaxWidth()) {
                     Btn("Empty", open(ctx, MainActivity.ACTION_START_EMPTY), GlanceModifier.defaultWeight(), filled = next == null)
                     if (next != null) {
-                        Spacer(GlanceModifier.width(6.dp))
+                        Spacer(GlanceModifier.width(8.dp))
                         Btn(next.name, open(ctx, MainActivity.ACTION_START_ROUTINE, next.id), GlanceModifier.defaultWeight())
                     }
-                    Spacer(GlanceModifier.width(6.dp))
+                    Spacer(GlanceModifier.width(8.dp))
                     Btn("Measure", open(ctx, MainActivity.ACTION_OPEN, "measures"), GlanceModifier.defaultWeight(), filled = false)
                 }
                 Spacer(GlanceModifier.defaultWeight())
@@ -407,16 +458,17 @@ class ChartWidget : LiftWidget() {
         val size = LocalSize.current
         val buckets = weeklyBuckets(d.workouts, 8, metric, d.lookup(), d.settings.firstDayOfWeek)
         val label = when (metric) {
-            Metric.DURATION -> Fmt.duration((buckets.last().value * 60000).toLong())
-            Metric.VOLUME -> Fmt.bigWeight(buckets.last().value, d.settings.weightUnit)
+            Metric.DURATION -> wDur((buckets.last().value * 60000).toLong())
+            Metric.VOLUME -> wKg(buckets.last().value, d.settings.weightUnit)
             else -> buckets.last().value.toInt().toString()
         }
         WidgetBox(open(ctx, MainActivity.ACTION_OPEN, "stats")) {
             Header("Weekly ${metric.label.lowercase()}")
-            Text(label, style = txt(White, 17.sp, true))
             Spacer(GlanceModifier.height(4.dp))
-            val w = (size.width.value - 24).coerceAtLeast(60f)
-            val h = (size.height.value - 70).coerceAtLeast(30f)
+            Text(label, style = txt(White, 17.sp, true))
+            Spacer(GlanceModifier.height(10.dp))
+            val w = (size.width.value - 32).coerceAtLeast(60f)
+            val h = (size.height.value - 90).coerceAtLeast(30f)
             Image(ImageProvider(barBitmap(ctx, buckets.map { it.value }, DpSize(w.dp, h.dp))), "${metric.label} chart", GlanceModifier.fillMaxWidth().defaultWeight())
         }
     }

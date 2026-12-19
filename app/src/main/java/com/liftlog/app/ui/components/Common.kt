@@ -1,6 +1,7 @@
 package com.liftlog.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -11,7 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -45,8 +46,9 @@ fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, padding:
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(C.Surface)
+            .border(1.dp, C.Border, RoundedCornerShape(24.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(padding),
         content = content
@@ -64,6 +66,38 @@ fun StatCol(label: String, value: String, modifier: Modifier = Modifier, icon: I
     }
 }
 
+/** Splits "36min" / "4,926 kg" into a big number and a small unit. */
+fun splitUnit(v: String): Pair<String, String> {
+    val m = Regex("^([\\d.,:+-]+)\\s?([a-zA-Z%]+)$").matchEntire(v.trim()) ?: return v to ""
+    return m.groupValues[1] to m.groupValues[2]
+}
+
+/** Outlined stat tile: small label on top, big value with a small unit. */
+@Composable
+fun StatTile(label: String, value: String, modifier: Modifier = Modifier, gold: Boolean = false) {
+    val (num, unit) = splitUnit(value)
+    val tint = if (gold) C.Gold else C.Text
+    Column(
+        modifier.clip(RoundedCornerShape(18.dp)).border(1.dp, if (gold) C.Gold else C.Border, RoundedCornerShape(18.dp))
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Text(label, color = if (gold) C.Gold else C.Text2, fontSize = 14.sp, maxLines = 1)
+        Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(num, color = tint, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            if (unit.isNotEmpty()) Text(" $unit", color = if (gold) C.Gold else C.Text2, fontSize = 15.sp, maxLines = 1, modifier = Modifier.padding(bottom = 2.dp))
+        }
+    }
+}
+
+/** Round icon button on a raised circle (the ⋮ / action style). */
+@Composable
+fun CircleIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit) {
+    Box(Modifier.size(42.dp).clip(CircleShape).background(C.Surface2).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription, tint = C.Text, modifier = Modifier.size(22.dp))
+    }
+}
+
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
     Row(modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -73,26 +107,28 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composa
 }
 
 @Composable
-fun PrimaryButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, color: Color = C.Accent, enabled: Boolean = true, onClick: () -> Unit) {
+fun PrimaryButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, color: Color = C.Light, enabled: Boolean = true, onClick: () -> Unit) {
     Button(
-        onClick = onClick, enabled = enabled, modifier = modifier.height(48.dp), shape = RoundedCornerShape(10.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White),
+        onClick = onClick, enabled = enabled, modifier = modifier.height(52.dp), shape = RoundedCornerShape(50),
+        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = if (color == C.Light) C.OnLight else Color.White,
+            disabledContainerColor = C.Surface2, disabledContentColor = C.Text3),
         contentPadding = PaddingValues(horizontal = 12.dp),
     ) {
         if (icon != null) { Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
-        Text(text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        Text(text, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 fun SecondaryButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, textColor: Color = C.Text, onClick: () -> Unit) {
     Button(
-        onClick = onClick, modifier = modifier.height(48.dp), shape = RoundedCornerShape(10.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = C.Surface2, contentColor = textColor),
+        onClick = onClick, modifier = modifier.height(52.dp), shape = RoundedCornerShape(50),
+        colors = ButtonDefaults.buttonColors(containerColor = C.Surface, contentColor = textColor),
+        border = androidx.compose.foundation.BorderStroke(1.dp, C.Border),
         contentPadding = PaddingValues(horizontal = 12.dp),
     ) {
         if (icon != null) { Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
-        Text(text, fontWeight = FontWeight.Medium, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -102,9 +138,10 @@ fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, modifier:
         options.forEach { o ->
             val sel = o == selected
             Box(
-                Modifier.clip(RoundedCornerShape(50)).background(if (sel) C.Accent else C.Surface2)
-                    .clickable { onSelect(o) }.padding(horizontal = 14.dp, vertical = 7.dp)
-            ) { Text(label(o), color = if (sel) Color.White else C.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+                Modifier.clip(RoundedCornerShape(50)).background(if (sel) C.Select else C.Surface2)
+                    .border(1.dp, if (sel) C.Accent.copy(alpha = 0.6f) else Color.Transparent, RoundedCornerShape(50))
+                    .clickable { onSelect(o) }.padding(horizontal = 16.dp, vertical = 9.dp)
+            ) { Text(label(o), color = if (sel) C.Accent else C.Text, fontSize = 14.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) }
         }
     }
 }
@@ -186,32 +223,52 @@ fun Pill(text: String, color: Color = C.Accent, modifier: Modifier = Modifier) {
 }
 
 /** Workout summary card used in the home feed, profile and history. */
+/** Round badge for a workout: teal runner for cardio-only sessions, red dumbbell otherwise. */
+@Composable
+fun WorkoutBadge(w: Workout, lk: Lookup, size: Dp = 52.dp) {
+    val cardio = w.exercises.isNotEmpty() && w.exercises.all { lk[it.exerciseId].primary == Muscle.CARDIO }
+    val tint = if (cardio) C.Teal else C.Accent
+    Box(Modifier.size(size).clip(CircleShape).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+        Icon(if (cardio) Icons.Default.DirectionsWalk else Icons.Default.FitnessCenter, null, tint = tint, modifier = Modifier.size(size * 0.5f))
+    }
+}
+
+/** Workout summary card used in the home feed, profile and history. */
 @Composable
 fun WorkoutCard(w: Workout, d: AppData, onClick: () -> Unit) {
     val lk = d.lookup()
     val prs = remember(w.id, d.workouts.size) { workoutPrs(w, d.workouts, lk).size }
-    Panel(onClick = onClick) {
-        Text(w.name, style = MaterialTheme.typography.titleMedium)
-        Text(Fmt.relative(w.startMs) + " · " + Fmt.time(w.startMs), color = C.Text2, fontSize = 13.sp)
-        Spacer(Modifier.height(10.dp))
-        Row {
-            StatCol("Time", Fmt.duration(w.durationMs), Modifier.weight(1f))
-            StatCol("Volume", Fmt.bigWeight(w.volumeKg(lk), d.settings.weightUnit), Modifier.weight(1.3f))
-            StatCol("Records", prs.toString(), Modifier.weight(1f), icon = if (prs > 0) Icons.Default.EmojiEvents else null)
-        }
-        HorizontalDivider(Modifier.padding(vertical = 12.dp), color = C.Surface2)
-        w.exercises.take(3).forEach { we ->
-            val ex = lk[we.exerciseId]
-            Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                ExerciseAvatar(ex, 36.dp)
-                Spacer(Modifier.width(12.dp))
-                Text("${we.sets.size} sets ${ex.name}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Panel(onClick = onClick, padding = 18.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            WorkoutBadge(w, lk)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(w.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(Fmt.relative(w.startMs) + " · " + Fmt.time(w.startMs), color = C.Text2, fontSize = 14.sp)
             }
         }
-        if (w.exercises.size > 3) {
-            val more = w.exercises.size - 3
-            Text("See $more more exercise${if (more > 1) "s" else ""}", color = C.Text2, modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (prs > 0) StatTile("PRs", prs.toString(), gold = true)
+            StatTile("Duration", Fmt.duration(w.durationMs))
+            val vol = w.volumeKg(lk)
+            if (vol > 0) StatTile("Volume", Fmt.bigWeight(vol, d.settings.weightUnit))
+            StatTile("Sets", w.setCount().toString())
+        }
+        Spacer(Modifier.height(10.dp))
+        w.exercises.take(4).forEach { we ->
+            val ex = lk[we.exerciseId]
+            Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                ExerciseAvatar(ex, 40.dp)
+                Spacer(Modifier.width(12.dp))
+                Text("${we.sets.size}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(" × ", color = C.Text2, fontSize = 16.sp)
+                Text(ex.name, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (w.exercises.size > 4) {
+            val more = w.exercises.size - 4
+            Text("+ $more more exercise${if (more > 1) "s" else ""}", color = C.Text2, modifier = Modifier.padding(top = 6.dp, start = 52.dp))
         }
     }
 }

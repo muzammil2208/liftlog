@@ -1,6 +1,9 @@
 package com.liftlog.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,13 +40,15 @@ fun MainTabs() {
         bottomBar = {
             Column {
                 d.active?.let { a -> ActiveWorkoutBanner(a, { nav.push(Screen.ActiveWorkout) }, { confirmDiscard = true }) }
+                HorizontalDivider(color = C.Border)
                 NavigationBar(containerColor = C.Bg) {
-                    listOf(Triple("Home", Icons.Outlined.Home, Icons.Filled.Home), Triple("Workout", Icons.Outlined.FitnessCenter, Icons.Filled.FitnessCenter),
-                        Triple("Profile", Icons.Outlined.Person, Icons.Filled.Person)).forEachIndexed { i, (label, off, on) ->
+                    listOf(Triple("Home", Icons.Filled.Home, Icons.Filled.Home), Triple("Workout", Icons.Filled.FitnessCenter, Icons.Filled.FitnessCenter),
+                        Triple("Profile", Icons.Filled.Person, Icons.Filled.Person)).forEachIndexed { i, (label, off, on) ->
                         NavigationBarItem(
                             selected = nav.tab == i, onClick = { nav.tab = i },
-                            icon = { Icon(if (nav.tab == i) on else off, label) }, label = { Text(label) },
-                            colors = NavigationBarItemDefaults.colors(selectedIconColor = C.Accent, selectedTextColor = C.Accent, indicatorColor = C.AccentDim,
+                            icon = { Icon(if (nav.tab == i) on else off, label) },
+                            label = { Text(label, fontWeight = if (nav.tab == i) FontWeight.Bold else FontWeight.Medium) },
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = C.Accent, selectedTextColor = C.Text, indicatorColor = C.Select,
                                 unselectedIconColor = C.Text2, unselectedTextColor = C.Text2)
                         )
                     }
@@ -77,40 +82,49 @@ fun HomeTab() {
                     Text("Home", style = MaterialTheme.typography.headlineMedium)
                     Text("Hi ${d.profile.name}, ready to train?", color = C.Text2)
                 }
-                IconButton({ nav.push(Screen.Calendar) }) { Icon(Icons.Outlined.CalendarMonth, "Calendar") }
-                IconButton({ nav.push(Screen.Settings) }) { Icon(Icons.Outlined.Settings, "Settings") }
+                CircleIconButton(Icons.Outlined.CalendarMonth, "Calendar") { nav.push(Screen.Calendar) }
+                Spacer(Modifier.width(10.dp))
+                CircleIconButton(Icons.Outlined.Settings, "Settings") { nav.push(Screen.Settings) }
             }
         }
+        item { WeekStrip(d.workouts, st.firstDayOfWeek) }
         item {
-            Panel {
+            Panel(padding = 18.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("This week", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     val streak = weekStreak(d.workouts, st.firstDayOfWeek)
-                    Text("🔥 $streak week${if (streak == 1) "" else "s"}", color = C.Accent, fontWeight = FontWeight.SemiBold)
+                    Pill("🔥 $streak week${if (streak == 1) "" else "s"}")
                 }
-                Spacer(Modifier.height(12.dp))
-                WeekStrip(d.workouts, st.firstDayOfWeek)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
                 val goal = d.profile.weeklyGoal.coerceAtLeast(1)
                 LinearProgressIndicator(progress = { (thisWeek.size.toFloat() / goal).coerceAtMost(1f) }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
                     color = C.Accent, trackColor = C.Surface3, drawStopIndicator = {})
-                Text("${thisWeek.size} of $goal workouts", color = C.Text2, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
-                Spacer(Modifier.height(10.dp))
-                Row {
-                    StatCol("Duration", Fmt.duration(thisWeek.sumOf { it.durationMs }), Modifier.weight(1f))
-                    StatCol("Volume", Fmt.bigWeight(thisWeek.sumOf { it.volumeKg(lk) }, st.weightUnit), Modifier.weight(1.2f))
-                    StatCol("Sets", thisWeek.sumOf { it.setCount() }.toString(), Modifier.weight(0.8f))
+                Text("${thisWeek.size} of $goal workouts", color = C.Text2, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatTile("Duration", Fmt.duration(thisWeek.sumOf { it.durationMs }))
+                    StatTile("Volume", Fmt.bigWeight(thisWeek.sumOf { it.volumeKg(lk) }, st.weightUnit))
+                    StatTile("Sets", thisWeek.sumOf { it.setCount() }.toString())
                 }
             }
         }
         item {
             val next = Repository.upNextRoutine(d)
-            if (d.active == null) Panel {
+            if (d.active == null) Panel(padding = 18.dp) {
                 if (next != null) {
-                    Text("Up next", color = C.Text2, fontSize = 13.sp)
-                    Text(next.name, style = MaterialTheme.typography.titleMedium)
-                    Text(next.exercises.joinToString(", ") { lk[it.exerciseId].name }, color = C.Text2, fontSize = 13.sp, maxLines = 2)
-                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(52.dp).clip(CircleShape).background(C.AccentDim), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.FitnessCenter, null, tint = C.Accent, modifier = Modifier.size(26.dp))
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column {
+                            Text("Up next", color = C.Text2, fontSize = 14.sp)
+                            Text(next.name, style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(next.exercises.joinToString(", ") { lk[it.exerciseId].name }, color = C.Text2, fontSize = 14.sp, maxLines = 2)
+                    Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         PrimaryButton("Start ${next.name}", Modifier.weight(1f)) { start(next.id) }
                         SecondaryButton("Empty", Modifier.width(100.dp)) { start(null) }
@@ -144,19 +158,25 @@ fun WeekStrip(workouts: List<Workout>, firstDay: Int) {
     val today = Cal.startOfDay(System.currentTimeMillis())
     val days = workouts.map { Cal.startOfDay(it.startMs) }.toSet()
     val letters = Cal.dayOfWeekLetters(firstDay)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(Modifier.fillMaxWidth()) {
         (0 until 7).forEach { i ->
             val day = Cal.addDays(start, i)
             val trained = day in days
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(letters[i], color = C.Text2, fontSize = 12.sp)
-                Spacer(Modifier.height(4.dp))
-                Box(
-                    Modifier.size(34.dp).clip(CircleShape).background(if (trained) C.Accent else if (day == today) C.Surface3 else C.Surface2),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(java.util.Calendar.getInstance().apply { timeInMillis = day }.get(java.util.Calendar.DAY_OF_MONTH).toString(),
-                        color = if (trained) Color.White else C.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            val isToday = day == today
+            Column(
+                Modifier.weight(1f).padding(horizontal = 3.dp).clip(RoundedCornerShape(50))
+                    .background(if (isToday) C.Select else C.Surface)
+                    .border(1.dp, if (isToday) C.Accent.copy(alpha = 0.5f) else C.Border, RoundedCornerShape(50))
+                    .padding(vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(letters[i], color = if (isToday) C.Accent else C.Text2, fontSize = 13.sp)
+                Spacer(Modifier.height(2.dp))
+                Text(java.util.Calendar.getInstance().apply { timeInMillis = day }.get(java.util.Calendar.DAY_OF_MONTH).toString(),
+                    color = if (isToday) C.Accent else C.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.size(30.dp).clip(CircleShape).background(if (trained) C.Accent.copy(alpha = 0.22f) else C.Surface2), contentAlignment = Alignment.Center) {
+                    if (trained) Icon(Icons.Default.FitnessCenter, null, tint = C.Accent, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -194,8 +214,9 @@ fun ProfileTab() {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(d.profile.name, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-                IconButton({ nav.push(Screen.EditProfile) }) { Icon(Icons.Outlined.Edit, "Edit profile") }
-                IconButton({ nav.push(Screen.Settings) }) { Icon(Icons.Outlined.Settings, "Settings") }
+                CircleIconButton(Icons.Outlined.Edit, "Edit profile") { nav.push(Screen.EditProfile) }
+                Spacer(Modifier.width(10.dp))
+                CircleIconButton(Icons.Outlined.Settings, "Settings") { nav.push(Screen.Settings) }
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                 Box(Modifier.size(76.dp).clip(CircleShape).background(C.AccentDim), contentAlignment = Alignment.Center) {
@@ -251,7 +272,7 @@ fun ProfileTab() {
 @Composable
 private fun DashTile(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        modifier.clip(RoundedCornerShape(12.dp)).background(C.Surface).clickable(onClick = onClick).padding(16.dp),
+        modifier.clip(RoundedCornerShape(20.dp)).background(C.Surface).border(1.dp, C.Border, RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, null, tint = C.Text); Spacer(Modifier.width(10.dp)); Text(label, fontSize = 16.sp)

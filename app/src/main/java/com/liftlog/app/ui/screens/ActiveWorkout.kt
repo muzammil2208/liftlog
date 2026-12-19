@@ -77,7 +77,7 @@ fun ActiveWorkoutScreen() {
                 IconButton(onClick = { restPicker = true }) { Icon(Icons.Outlined.Timer, "Rest timer") }
                 Button(
                     onClick = { if (w.setCount() == 0) noSets = true else nav.push(Screen.FinishWorkout) },
-                    colors = ButtonDefaults.buttonColors(containerColor = C.Accent), shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = C.Accent), shape = RoundedCornerShape(50),
                     contentPadding = PaddingValues(horizontal = 16.dp), modifier = Modifier.padding(end = 8.dp).height(36.dp)
                 ) { Text("Finish", fontWeight = FontWeight.SemiBold, color = Color.White) }
             }
@@ -89,12 +89,11 @@ fun ActiveWorkoutScreen() {
     ) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 32.dp)) {
             item {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    StatCol("Duration", Fmt.clock(((now - w.startMs) / 1000).toInt()), Modifier.weight(1f))
-                    StatCol("Volume", Fmt.bigWeight(w.volumeKg(lk), st.weightUnit), Modifier.weight(1.2f))
-                    StatCol("Sets", w.setCount().toString(), Modifier.weight(0.8f))
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatTile("Duration", Fmt.clock(((now - w.startMs) / 1000).toInt()), Modifier.weight(1f))
+                    StatTile("Volume", Fmt.bigWeight(w.volumeKg(lk), st.weightUnit), Modifier.weight(1.25f))
+                    StatTile("Sets", w.setCount().toString(), Modifier.weight(0.75f))
                 }
-                HorizontalDivider(color = C.Surface2)
             }
             if (w.exercises.isEmpty()) item {
                 EmptyState(Icons.Default.FitnessCenter, "Get started", "Add an exercise to start your workout", Modifier.padding(top = 24.dp))
@@ -144,7 +143,6 @@ fun ActiveWorkoutScreen() {
                         },
                     )
                 )
-                HorizontalDivider(color = C.Surface2)
             }
             item {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

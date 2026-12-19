@@ -1,33 +1,44 @@
 package com.liftlog.app.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Slate palette: dark blue-grey page, raised cards with a hairline border, near-white text, red accent. */
 object C {
-    val Bg = Color(0xFF0B0B0D)
-    val Surface = Color(0xFF17171A)
-    val Surface2 = Color(0xFF232327)
-    val Surface3 = Color(0xFF2E2E33)
+    val Bg = Color(0xFF181B20)
+    val Surface = Color(0xFF282D34)
+    val Surface2 = Color(0xFF30363E)
+    val Surface3 = Color(0xFF3A414B)
+    val Border = Color(0xFF333841)
     val Accent = Color(0xFFE8303A)
     val AccentDim = Color(0x33E8303A)
-    val Text = Color(0xFFF4F4F5)
-    val Text2 = Color(0xFF9C9CA3)
-    val Text3 = Color(0xFF66666D)
-    val Done = Color(0xFF1F3A26)
-    val Green = Color(0xFF34C759)
-    val Gold = Color(0xFFFFC53D)
-    val Red = Color(0xFFFF453A)
-    val Warmup = Color(0xFFFFB020)
-    val Drop = Color(0xFF8E7CFF)
-    val Failure = Color(0xFFFF453A)
-    val Blue = Color(0xFF4DA3FF)
-    val Superset = listOf(Color(0xFF8E7CFF), Color(0xFF34C759), Color(0xFF4DA3FF), Color(0xFFFF5FA2), Color(0xFFFFC53D))
+    /** Fill behind a selected pill / tab (the accent, darkened into the slate). */
+    val Select = Color(0xFF4A262B)
+    /** Light pill used for primary actions, and the dark text that sits on it. */
+    val Light = Color(0xFFE8EBF0)
+    val OnLight = Color(0xFF181B20)
+    val Text = Color(0xFFE8EBF0)
+    val Text2 = Color(0xFFAFB9C6)
+    val Text3 = Color(0xFF7E8894)
+    val Done = Color(0xFF1F3A33)
+    val Green = Color(0xFF6FD3A0)
+    val Teal = Color(0xFF70D0CA)
+    val Gold = Color(0xFFE8C36A)
+    val Red = Color(0xFFFF5A52)
+    val Warmup = Color(0xFFFFB547)
+    val Drop = Color(0xFF9D8CFF)
+    val Failure = Color(0xFFFF5A52)
+    val Blue = Color(0xFF5AB0FF)
+    val Superset = listOf(Color(0xFF9D8CFF), Color(0xFF6FD3A0), Color(0xFF5AB0FF), Color(0xFFFF6FAE), Color(0xFFE8C36A))
 }
 
 private val scheme = darkColorScheme(
@@ -41,24 +52,33 @@ private val scheme = darkColorScheme(
     surfaceVariant = C.Surface,
     onSurfaceVariant = C.Text2,
     surfaceContainer = C.Surface,
-    surfaceContainerHigh = C.Surface2,
-    surfaceContainerHighest = C.Surface3,
+    surfaceContainerHigh = C.Surface,
+    surfaceContainerHighest = C.Surface2,
     surfaceContainerLow = C.Surface,
+    surfaceContainerLowest = C.Bg,
     outline = C.Surface3,
-    outlineVariant = C.Surface2,
+    outlineVariant = C.Border,
     error = C.Red,
 )
 
 private val type = Typography(
-    headlineMedium = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold),
-    titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold),
-    titleMedium = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+    headlineMedium = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold),
+    titleLarge = TextStyle(fontSize = 21.sp, fontWeight = FontWeight.Bold),
+    titleMedium = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold),
     bodyLarge = TextStyle(fontSize = 16.sp),
     bodyMedium = TextStyle(fontSize = 14.sp),
     labelMedium = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium),
 )
 
+private val shapes = Shapes(
+    extraSmall = RoundedCornerShape(14.dp),
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(26.dp),
+    extraLarge = RoundedCornerShape(30.dp),
+)
+
 @Composable
 fun LiftLogTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = scheme, typography = type, content = content)
+    MaterialTheme(colorScheme = scheme, typography = type, shapes = shapes, content = content)
 }

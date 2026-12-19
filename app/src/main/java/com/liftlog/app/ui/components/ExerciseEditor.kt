@@ -1,6 +1,7 @@
 package com.liftlog.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -95,8 +96,12 @@ fun ExerciseCard(
     var menu by remember { mutableStateOf(false) }
     var restDialog by remember { mutableStateOf(false) }
     val ssColor = we.supersetGroup?.let { C.Superset[it % C.Superset.size] }
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        if (ssColor != null) Box(Modifier.width(4.dp).fillMaxHeight().background(ssColor))
+    Row(
+        Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth().height(IntrinsicSize.Min)
+            .clip(RoundedCornerShape(24.dp)).background(C.Surface)
+            .border(1.dp, ssColor?.copy(alpha = 0.7f) ?: C.Border, RoundedCornerShape(24.dp))
+    ) {
+        if (ssColor != null) Box(Modifier.width(5.dp).fillMaxHeight().background(ssColor))
         Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
             // header
             Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -158,7 +163,7 @@ fun ExerciseCard(
                 ) }
             }
             Spacer(Modifier.height(6.dp))
-            SecondaryButton("Add Set", Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(40.dp), icon = Icons.Default.Add) { cb.onAddSet() }
+            SecondaryButton("Add set", Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp), icon = Icons.Default.Add) { cb.onAddSet() }
         }
     }
     if (restDialog) RestPickerDialog(we.restSec ?: settings.defaultRestSec, { restDialog = false }) { cb.onRest(it) }

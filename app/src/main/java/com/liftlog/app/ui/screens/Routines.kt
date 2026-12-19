@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -62,15 +63,15 @@ fun WorkoutTab() {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text("Workout", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(bottom = 8.dp))
-            SecondaryButton(if (d.active != null) "Resume Workout" else "Start Empty Workout", Modifier.fillMaxWidth().height(52.dp),
+            PrimaryButton(if (d.active != null) "Resume workout" else "Start empty workout", Modifier.fillMaxWidth().height(56.dp),
                 icon = if (d.active != null) Icons.Default.PlayArrow else Icons.Default.Add) {
                 if (d.active != null) nav.push(Screen.ActiveWorkout) else start(null)
             }
         }
         item {
-            SectionTitle("Routines") { IconButton({ newFolder = true }) { Icon(Icons.Outlined.CreateNewFolder, "New folder") } }
+            SectionTitle("Routines") { CircleIconButton(Icons.Outlined.CreateNewFolder, "New folder") { newFolder = true } }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecondaryButton("New Routine", Modifier.weight(1f), icon = Icons.Default.Assignment) { nav.push(Screen.RoutineEditor(null)) }
+                SecondaryButton("New routine", Modifier.weight(1f)) { nav.push(Screen.RoutineEditor(null)) }
                 SecondaryButton("Coach", Modifier.weight(1f), icon = Icons.Default.AutoAwesome) { nav.push(Screen.Coach) }
             }
         }
@@ -142,16 +143,18 @@ private fun RoutineCard(r: Routine, d: AppData, lk: Lookup, start: (String?) -> 
     var menu by remember { mutableStateOf(false) }
     var moveMenu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    Panel {
-        Row(verticalAlignment = Alignment.Top) {
+    Panel(padding = 18.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp).clip(CircleShape).background(C.AccentDim), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.FitnessCenter, null, tint = C.Accent, modifier = Modifier.size(26.dp))
+            }
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f).clickable { nav.push(Screen.RoutineEditor(r.id)) }) {
-                Text(r.name, style = MaterialTheme.typography.titleMedium)
-                Text(r.exercises.joinToString(", ") { lk[it.exerciseId].name }.ifEmpty { "No exercises" },
-                    color = C.Text2, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (r.autoProgression) Pill("Auto-progression", modifier = Modifier.padding(top = 6.dp))
+                Text(r.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${r.exercises.size} exercises · ${r.exercises.sumOf { it.sets.size }} sets", color = C.Text2, fontSize = 14.sp)
             }
             Box {
-                IconButton({ menu = true }) { Icon(Icons.Default.MoreHoriz, "Routine options") }
+                CircleIconButton(Icons.Default.MoreVert, "Routine options") { menu = true }
                 DropdownMenu(menu, { menu = false }, containerColor = C.Surface2) {
                     MenuItem("Edit routine", Icons.Default.Edit) { menu = false; nav.push(Screen.RoutineEditor(r.id)) }
                     MenuItem("Duplicate", Icons.Default.ContentCopy) { menu = false; Repository.duplicateRoutine(r.id) }
@@ -166,8 +169,12 @@ private fun RoutineCard(r: Routine, d: AppData, lk: Lookup, start: (String?) -> 
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        PrimaryButton("Start Routine", Modifier.fillMaxWidth()) { start(r.id) }
+        Spacer(Modifier.height(10.dp))
+        Text(r.exercises.joinToString(", ") { lk[it.exerciseId].name }.ifEmpty { "No exercises" },
+            color = C.Text2, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (r.autoProgression) Pill("Auto-progression", modifier = Modifier.padding(top = 8.dp))
+        Spacer(Modifier.height(14.dp))
+        PrimaryButton("Start routine", Modifier.fillMaxWidth()) { start(r.id) }
     }
     if (confirmDelete) ConfirmDialog("Delete routine?", "\"${r.name}\" will be deleted. Workouts you logged with it are kept.", "Delete", true, { confirmDelete = false }) {
         Repository.deleteRoutine(r.id)
@@ -247,7 +254,6 @@ fun RoutineEditorScreen(s: Screen.RoutineEditor) {
                         }
                     )
                 )
-                HorizontalDivider(color = C.Surface2)
             }
             item {
                 PrimaryButton("Add Exercise", Modifier.fillMaxWidth().padding(16.dp), icon = Icons.Default.Add) {

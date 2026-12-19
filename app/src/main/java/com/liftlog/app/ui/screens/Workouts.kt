@@ -1,7 +1,9 @@
 package com.liftlog.app.ui.screens
 
 import android.content.Intent
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -87,11 +89,12 @@ fun WorkoutDetailScreen(s: Screen.WorkoutDetail) {
                 Text(w.name, style = MaterialTheme.typography.headlineMedium)
                 Text(Fmt.dateFull(w.startMs) + " · " + Fmt.time(w.startMs), color = C.Text2)
                 Spacer(Modifier.height(12.dp))
-                Row {
-                    StatCol("Time", Fmt.duration(w.durationMs), Modifier.weight(1f))
-                    StatCol("Volume", Fmt.bigWeight(w.volumeKg(lk), st.weightUnit), Modifier.weight(1.3f))
-                    StatCol("Sets", w.setCount().toString(), Modifier.weight(0.8f))
-                    StatCol("Records", prs.size.toString(), Modifier.weight(1f), icon = if (prs.isNotEmpty()) Icons.Default.EmojiEvents else null)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (prs.isNotEmpty()) StatTile("PRs", prs.size.toString(), gold = true)
+                    StatTile("Duration", Fmt.duration(w.durationMs))
+                    StatTile("Volume", Fmt.bigWeight(w.volumeKg(lk), st.weightUnit))
+                    StatTile("Sets", w.setCount().toString())
+                    w.avgHr?.let { StatTile("Avg HR", "$it bpm") }
                 }
                 if (w.notes.isNotBlank()) Text(w.notes, modifier = Modifier.padding(top = 12.dp))
             }
@@ -221,7 +224,6 @@ fun WorkoutEditScreen(id: String) {
                         }
                     )
                 )
-                HorizontalDivider(color = C.Surface2)
             }
             item {
                 PrimaryButton("Add Exercise", Modifier.fillMaxWidth().padding(16.dp), icon = Icons.Default.Add) {
