@@ -104,6 +104,16 @@ private fun Btn(text: String, action: Action, modifier: GlanceModifier = GlanceM
     ) { Text(text, style = txt(if (filled) OnLight else White, 13.sp, true, TextAlign.Center), maxLines = 1) }
 }
 
+/** A live ticking clock; in the picker preview, a still time (a ticking one would run on past zero). */
+@Composable
+private fun Clock(baseWallMs: Long, countDown: Boolean, sizeSp: Float, height: androidx.compose.ui.unit.Dp) {
+    if (LocalWidgetPreview.current) {
+        val sec = (kotlin.math.abs(baseWallMs - System.currentTimeMillis()) / 1000).toInt()
+        val text = if (sec >= 3600) "%d:%02d:%02d".format(sec / 3600, sec / 60 % 60, sec % 60) else "%d:%02d".format(sec / 60, sec % 60)
+        Box(GlanceModifier.height(height), contentAlignment = Alignment.CenterStart) { Text(text, style = txt(White, sizeSp.sp, true), maxLines = 1) }
+    } else AndroidRemoteViews(chrono(baseWallMs, countDown, sizeSp), GlanceModifier.height(height))
+}
+
 @Composable
 private fun chrono(baseWallMs: Long, countDown: Boolean, sizeSp: Float): RemoteViews {
     val ctx = LocalContext.current
@@ -114,6 +124,9 @@ private fun chrono(baseWallMs: Long, countDown: Boolean, sizeSp: Float): RemoteV
         setTextViewTextSize(R.id.chrono, android.util.TypedValue.COMPLEX_UNIT_SP, sizeSp)
     }
 }
+
+/** True while rendering the widget picker's preview. */
+val LocalWidgetPreview = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /** Base class: every widget re-renders from the live repository state. */
 abstract class LiftWidget : GlanceAppWidget() {
@@ -127,12 +140,32 @@ abstract class LiftWidget : GlanceAppWidget() {
         }
     }
 
+    /** What the launcher's widget picker shows: the same layout, filled with sample data. */
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        val sample = previewData()
+        provideContent {
+            androidx.compose.runtime.CompositionLocalProvider(LocalWidgetPreview provides true) { Content(context, sample) }
+        }
+    }
+
+    /** Default size in home-screen cells (matches targetCellWidth/Height in the widget's XML). */
+    open val previewCells: Pair<Int, Int> = 2 to 2
+
+    /** The picker draws previews at about 60-92 dp per cell depending on the launcher; offer each. */
+    override val previewSizeMode: PreviewSizeMode
+        get() = SizeMode.Responsive(listOf(60f, 66f, 73f, 82f, 92f).map { c ->
+            DpSize((previewCells.first * c).dp, (previewCells.second * c).dp)
+        }.toSet())
+
+    open fun previewData(): AppData = PreviewData.build()
+
     @Composable abstract fun Content(ctx: Context, d: AppData)
 }
 
 /* --------------------------- 1. Streak ---------------------------- */
 
 class StreakWidget : LiftWidget() {
+    override val previewCells = 2 to 1
     @Composable override fun Content(ctx: Context, d: AppData) {
         val st = d.settings
         val streak = weekStreak(d.workouts, st.firstDayOfWeek)
@@ -151,6 +184,9 @@ class StreakWidget : LiftWidget() {
 /* ------------------------- 2. Rest timer -------------------------- */
 
 class RestWidget : LiftWidget() {
+    override val previewCells = 3 to 2
+    override fun previewData(): AppData = PreviewData.build(restRunning = true)
+
     @Composable override fun Content(ctx: Context, d: AppData) {
         val a = d.active
         val rest = a?.restEndMs?.takeIf { it > System.currentTimeMillis() }
@@ -159,7 +195,7 @@ class RestWidget : LiftWidget() {
             Spacer(GlanceModifier.defaultWeight())
             when {
                 rest != null -> {
-                    AndroidRemoteViews(chrono(rest, true, 30f), GlanceModifier.height(42.dp))
+                    Clock(rest, true, 30f, 42.dp)
                     Spacer(GlanceModifier.height(10.dp))
                     Row(GlanceModifier.fillMaxWidth()) {
                         Btn("-15", actionRunCallback<RestAction>(actionParametersOf(RestAction.DELTA to -15)), GlanceModifier.defaultWeight(), false)
@@ -171,7 +207,7 @@ class RestWidget : LiftWidget() {
                 }
                 a != null -> {
                     Text("Workout time", style = txt(Grey, 12.sp))
-                    AndroidRemoteViews(chrono(a.workout.startMs, false, 26f), GlanceModifier.height(38.dp))
+                    Clock(a.workout.startMs, false, 26f, 38.dp)
                 }
                 else -> {
                     Text("No workout running", style = txt(White, 15.sp, true))
@@ -252,6 +288,7 @@ private fun MiniMonth(ctx: Context, d: AppData, modifier: GlanceModifier, wDp: F
 }
 
 class CalendarStatsWidget : LiftWidget() {
+    override val previewCells = 4 to 2
     @Composable override fun Content(ctx: Context, d: AppData) {
         val lk = d.lookup()
         val ws = inRange(d.workouts, Cal.startOfMonth(System.currentTimeMillis()))
@@ -295,6 +332,7 @@ private fun StatRow(stats: List<Pair<String, String>>, valueSize: Int = 15) {
 /* ------------------------- 4. Weekly stats ------------------------- */
 
 class WeeklyStatsWidget : LiftWidget() {
+    override val previewCells = 3 to 2
     @Composable override fun Content(ctx: Context, d: AppData) {
         val lk = d.lookup()
         val st = d.settings
@@ -327,9 +365,10 @@ class WeeklyStatsWidget : LiftWidget() {
 /* ------------------------- 5. Day routine -------------------------- */
 
 class DayRoutineWidget : LiftWidget() {
+    override val previewCells = 3 to 2
     @Composable override fun Content(ctx: Context, d: AppData) {
-        val prefs = currentState<Preferences>()
-        val chosen = prefs[KEY_ROUTINE]?.let { id -> d.routines.firstOrNull { it.id == id } }
+        val prefs = LocalState.current as? Preferences  // none in picker previews
+        val chosen = prefs?.get(KEY_ROUTINE)?.let { id -> d.routines.firstOrNull { it.id == id } }
         val r = chosen ?: Repository.upNextRoutine(d)
         val lk = d.lookup()
         WidgetBox(if (r != null) open(ctx, MainActivity.ACTION_OPEN, "workout") else null) {
@@ -353,6 +392,7 @@ class DayRoutineWidget : LiftWidget() {
 /* ------------------------ 6. Last routines ------------------------- */
 
 class LastRoutinesWidget : LiftWidget() {
+    override val previewCells = 4 to 3
     @Composable override fun Content(ctx: Context, d: AppData) {
         // most recently performed first, then never-performed ones
         val lastDone = d.workouts.mapNotNull { it.routineId }.distinct()
@@ -381,6 +421,7 @@ class LastRoutinesWidget : LiftWidget() {
 /* ------------------------ 7. Last workouts ------------------------- */
 
 class LastWorkoutsWidget : LiftWidget() {
+    override val previewCells = 4 to 2
     @Composable override fun Content(ctx: Context, d: AppData) {
         val lk = d.lookup()
         WidgetBox {
@@ -408,6 +449,7 @@ class LastWorkoutsWidget : LiftWidget() {
 /* --------------------------- 8. Calendar --------------------------- */
 
 class CalendarWidget : LiftWidget() {
+    override val previewCells = 2 to 2
     @Composable override fun Content(ctx: Context, d: AppData) {
         val size = LocalSize.current
         WidgetBox(open(ctx, MainActivity.ACTION_OPEN, "calendar")) {
@@ -419,6 +461,7 @@ class CalendarWidget : LiftWidget() {
 /* ------------------------- 9. Quick access ------------------------- */
 
 class QuickAccessWidget : LiftWidget() {
+    override val previewCells = 4 to 1
     @Composable override fun Content(ctx: Context, d: AppData) {
         val next = Repository.upNextRoutine(d)
         WidgetBox {
@@ -426,7 +469,7 @@ class QuickAccessWidget : LiftWidget() {
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(GlanceModifier.defaultWeight().padding(end = 10.dp)) {
                         Text(d.active.workout.name, style = txt(White, 14.sp, true), maxLines = 1)
-                        AndroidRemoteViews(chrono(d.active.workout.startMs, false, 18f), GlanceModifier.height(30.dp))
+                        Clock(d.active.workout.startMs, false, 18f, 30.dp)
                     }
                     Btn("Resume", open(ctx, MainActivity.ACTION_OPEN_WORKOUT))
                 }
@@ -452,9 +495,10 @@ class QuickAccessWidget : LiftWidget() {
 /* ---------------------------- 10. Chart ---------------------------- */
 
 class ChartWidget : LiftWidget() {
+    override val previewCells = 2 to 2
     @Composable override fun Content(ctx: Context, d: AppData) {
-        val prefs = currentState<Preferences>()
-        val metric = prefs[KEY_METRIC]?.let { runCatching { Metric.valueOf(it) }.getOrNull() } ?: Metric.VOLUME
+        val prefs = LocalState.current as? Preferences  // none in picker previews
+        val metric = prefs?.get(KEY_METRIC)?.let { runCatching { Metric.valueOf(it) }.getOrNull() } ?: Metric.VOLUME
         val size = LocalSize.current
         val buckets = weeklyBuckets(d.workouts, 8, metric, d.lookup(), d.settings.firstDayOfWeek)
         val label = when (metric) {
