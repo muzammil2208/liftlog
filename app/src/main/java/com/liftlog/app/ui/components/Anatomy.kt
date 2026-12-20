@@ -18,6 +18,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -87,16 +90,39 @@ private fun DrawScope.muscle(s: AnatomyShapes.Shape, v: Float) {
     drawPath(s.path, Seam, style = Stroke(width = 1.1f, join = StrokeJoin.Round))
 }
 
+/** Rendered figures, so a body map is drawn once and then reused while lists scroll. */
+private object FigureCache {
+    private val map = object : LinkedHashMap<String, ImageBitmap>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?) = size > 24
+    }
+    @Synchronized fun get(key: String, make: () -> ImageBitmap): ImageBitmap = map.getOrPut(key, make)
+}
+
+private fun DrawScope.drawFigure(shapes: List<AnatomyShapes.Shape>, intensity: Map<Muscle, Float>) {
+    val s = min(size.width / BOX_W, size.height / BOX_H)
+    val left = (size.width - BOX_W * s) / 2
+    val top = (size.height - BOX_H * s) / 2
+    withTransform({ translate(left, top); scale(s, s, pivot = Offset.Zero) }) {
+        drawPath(AnatomyShapes.body, Brush.verticalGradient(listOf(BodyTop, BodyBottom), startY = 0f, endY = BOX_H))
+        for (m in shapes) muscle(m, intensity[m.muscle] ?: 0f)
+    }
+}
+
 @Composable
 private fun Figure(shapes: List<AnatomyShapes.Shape>, intensity: Map<Muscle, Float>, modifier: Modifier) {
+    val side = if (shapes === AnatomyShapes.front) "f" else "b"
+    val levels = intensity.entries.filter { it.value > 0f }.sortedBy { it.key.ordinal }
+        .joinToString(",") { "${it.key.ordinal}:${(it.value * 100).toInt()}" }
     Canvas(modifier) {
-        val s = min(size.width / BOX_W, size.height / BOX_H)
-        val left = (size.width - BOX_W * s) / 2
-        val top = (size.height - BOX_H * s) / 2
-        withTransform({ translate(left, top); scale(s, s, pivot = Offset.Zero) }) {
-            drawPath(AnatomyShapes.body, Brush.verticalGradient(listOf(BodyTop, BodyBottom), startY = 0f, endY = BOX_H))
-            for (m in shapes) muscle(m, intensity[m.muscle] ?: 0f)
+        val w = size.width.toInt().coerceAtLeast(1); val h = size.height.toInt().coerceAtLeast(1)
+        val img = FigureCache.get("$side|${w}x$h|$levels") {
+            val bmp = ImageBitmap(w, h)
+            CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(bmp), Size(w.toFloat(), h.toFloat())) {
+                drawFigure(shapes, intensity)
+            }
+            bmp
         }
+        drawImage(img)
     }
 }
 

@@ -40,7 +40,7 @@ fun BarChart(
     height: Int = 180,
 ) {
     var selected by remember(values.size) { mutableIntStateOf(values.lastIndex) }
-    val tm = rememberTextMeasurer()
+    val tm = rememberTextMeasurer(cacheSize = 64)
     val maxV = max(values.maxOrNull() ?: 0.0, 1e-9)
     Column(modifier) {
         if (values.isNotEmpty() && selected in values.indices) {
@@ -96,7 +96,7 @@ fun LineChart(
     height: Int = 200,
 ) {
     var selected by remember(points.size) { mutableIntStateOf(points.lastIndex) }
-    val tm = rememberTextMeasurer()
+    val tm = rememberTextMeasurer(cacheSize = 64)
     Column(modifier) {
         if (points.isNotEmpty() && selected in points.indices) {
             Row(verticalAlignment = Alignment.Bottom) {
@@ -158,7 +158,7 @@ fun LineChart(
 /** Radar chart comparing two distributions on the same axes. */
 @Composable
 fun RadarChart(labels: List<String>, current: List<Double>, previous: List<Double>, modifier: Modifier = Modifier) {
-    val tm = rememberTextMeasurer()
+    val tm = rememberTextMeasurer(cacheSize = 64)
     Canvas(modifier.fillMaxWidth().height(280.dp)) {
         val n = labels.size
         if (n < 3) return@Canvas

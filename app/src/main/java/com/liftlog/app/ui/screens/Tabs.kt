@@ -57,7 +57,9 @@ fun MainTabs() {
         }
     ) { pad ->
         Box(Modifier.padding(pad)) {
-            when (nav.tab) { 0 -> HomeTab(); 1 -> WorkoutTab(); else -> ProfileTab() }
+            androidx.compose.animation.Crossfade(nav.tab, animationSpec = androidx.compose.animation.core.tween(180), label = "tab") { t ->
+                when (t) { 0 -> HomeTab(); 1 -> WorkoutTab(); else -> ProfileTab() }
+            }
         }
     }
     if (confirmDiscard) ConfirmDialog("Discard workout?", "Everything you logged in this workout will be lost.", "Discard", true, { confirmDiscard = false }) {
@@ -225,7 +227,7 @@ fun ProfileTab() {
                 Spacer(Modifier.width(20.dp))
                 StatCol("Workouts", d.workouts.size.toString(), Modifier.weight(1f))
                 StatCol("Week streak", weekStreak(d.workouts, st.firstDayOfWeek).toString(), Modifier.weight(1f))
-                StatCol("PRs", remember(d.workouts) { d.workouts.sumOf { workoutPrs(it, d.workouts, d.lookup()).size } }.toString(), Modifier.weight(0.7f))
+                StatCol("PRs", remember(d.workouts) { d.workouts.sumOf { d.prsOf(it).size } }.toString(), Modifier.weight(0.7f))
             }
             if (d.profile.bio.isNotBlank()) Text(d.profile.bio, modifier = Modifier.padding(top = 12.dp))
         }

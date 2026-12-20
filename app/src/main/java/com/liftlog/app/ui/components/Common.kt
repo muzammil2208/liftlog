@@ -237,7 +237,7 @@ fun WorkoutBadge(w: Workout, lk: Lookup, size: Dp = 52.dp) {
 @Composable
 fun WorkoutCard(w: Workout, d: AppData, onClick: () -> Unit) {
     val lk = d.lookup()
-    val prs = remember(w.id, d.workouts.size) { workoutPrs(w, d.workouts, lk).size }
+    val prs = d.prsOf(w).size
     Panel(onClick = onClick, padding = 18.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             WorkoutBadge(w, lk)

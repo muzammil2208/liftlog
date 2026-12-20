@@ -153,10 +153,10 @@ fun WorkoutDetailScreen(s: Screen.WorkoutDetail) {
     val nav = LocalNav.current
     val ctx = LocalContext.current
     val d by Repository.state.collectAsState()
-    val w = d.workouts.firstOrNull { it.id == s.id } ?: run { LaunchedEffect(Unit) { nav.pop() }; return }
+    val w = d.workouts.firstOrNull { it.id == s.id } ?: run { LaunchedEffect(Unit) { nav.popSelf(s) }; return }
     val lk = d.lookup()
     val st = d.settings
-    val prs = remember(w, d.workouts.size) { workoutPrs(w, d.workouts, lk) }
+    val prs = d.prsOf(w)
     val prBySet = prs.groupBy { it.setId }.mapValues { e -> e.value.map { prLabel(it.kind) } }
     val number = d.workouts.sortedBy { it.startMs }.indexOfFirst { it.id == w.id } + 1
     var menu by remember { mutableStateOf(false) }
@@ -367,7 +367,8 @@ private fun setLine(s: WorkoutSet, t: ExerciseType, st: Settings): String {
 fun WorkoutEditScreen(id: String) {
     val nav = LocalNav.current
     val d by Repository.state.collectAsState()
-    val original = retain("original") { Repository.data.workouts.firstOrNull { it.id == id } } ?: run { LaunchedEffect(Unit) { nav.pop() }; return }
+    val me = com.liftlog.app.ui.LocalScreen.current
+    val original = retain("original") { Repository.data.workouts.firstOrNull { it.id == id } } ?: run { LaunchedEffect(Unit) { nav.popSelf(me) }; return }
     var w by retain("w") { mutableStateOf(original) }
     var durationMin by retain("dur") { mutableStateOf(((original.durationMs) / 60000).toString()) }
     var datePicker by remember { mutableStateOf(false) }

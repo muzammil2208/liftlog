@@ -39,19 +39,26 @@ class Navigator {
     private val stores = java.util.IdentityHashMap<Screen, MutableMap<String, Any?>>()
 
     val current: Screen get() = stack.last()
+    /** Direction of the last move, so page transitions slide the right way. */
+    var forward = true
+        private set
 
     fun storeFor(s: Screen): MutableMap<String, Any?> = stores.getOrPut(s) { HashMap() }
 
     private fun removeTop() { stores.remove(stack.removeAt(stack.lastIndex)) }
 
-    fun push(s: Screen) { stack.add(s) }
-    fun pop() { if (stack.size > 1) removeTop() }
-    fun replace(s: Screen) { if (stack.size > 1) { removeTop(); stack.add(s) } else stack.add(s) }
-    fun popToRoot() { while (stack.size > 1) removeTop() }
-    fun popWhile(pred: (Screen) -> Boolean) { while (stack.size > 1 && pred(stack.last())) removeTop() }
+    fun push(s: Screen) { forward = true; stack.add(s) }
+    fun pop() { if (stack.size > 1) { forward = false; removeTop() } }
+    fun replace(s: Screen) { forward = true; if (stack.size > 1) { removeTop(); stack.add(s) } else stack.add(s) }
+    fun popToRoot() { if (stack.size > 1) forward = false; while (stack.size > 1) removeTop() }
+    fun popWhile(pred: (Screen) -> Boolean) { while (stack.size > 1 && pred(stack.last())) { forward = false; removeTop() } }
+    /** Closes [me] only if it is still the page on top (a page sliding away must not close another one). */
+    fun popSelf(me: Screen?) { if (me == null || current === me) pop() }
 }
 
 val LocalNav = staticCompositionLocalOf<Navigator> { error("No navigator") }
+/** The page a composable belongs to. */
+val LocalScreen = staticCompositionLocalOf<Screen?> { null }
 val LocalScreenStore = staticCompositionLocalOf<MutableMap<String, Any?>> { HashMap() }
 
 /** Like remember, but the value lives as long as the screen is on the back stack. */

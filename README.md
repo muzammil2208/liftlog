@@ -41,6 +41,13 @@ Streak · Rest Timer · Calendar & Stats · Weekly Stats · Routine (up next or 
 Requirements: JDK 17+ and the Android SDK (compileSdk 36).
 
 ```
-./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew installRelease
+```
+
+Use the release build on a phone you actually train with. The debug build runs unoptimised Compose code and visibly stutters when scrolling (about 8% dropped frames on Home versus under 0.5% for release). Release is shrunk with R8, ships Compose's baseline profiles through `profileinstaller`, and is signed with the debug key, so it installs over a debug build without losing data.
+
+For debugging (`run-as` access to the data file, layout inspector):
+
+```
+./gradlew installDebug
 ```

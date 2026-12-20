@@ -225,7 +225,7 @@ fun MonthlyReportScreen() {
     val prevM = Cal.addMonths(month, -1)
     val ws = inRange(d.workouts, month, next)
     val pws = inRange(d.workouts, prevM, month)
-    val prs = remember(ws, d.workouts) { ws.sumOf { workoutPrs(it, d.workouts, lk).size } }
+    val prs = remember(ws, d.workouts) { ws.sumOf { d.prsOf(it).size } }
     fun delta(a: Double, b: Double): String? = if (b <= 0) null else ((a - b) / b * 100).roundToInt().let { if (it >= 0) "+$it%" else "$it%" }
     Scaffold(containerColor = C.Bg, topBar = { TopBar("Monthly report", onBack = { nav.pop() }) }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(16.dp)) {

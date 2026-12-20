@@ -109,7 +109,35 @@ class Lookup(private val custom: Map<String, Exercise>) {
     fun type(id: String) = get(id).type
 }
 
-fun AppData.lookup() = Lookup(customExercises.associateBy { it.id })
+private object LookupCache {
+    private var key: List<Exercise>? = null
+    private var value: Lookup? = null
+    @Synchronized fun get(custom: List<Exercise>): Lookup {
+        if (key !== custom || value == null) { value = Lookup(custom.associateBy { it.id }); key = custom }
+        return value!!
+    }
+}
+
+/** Exercise lookup; rebuilt only when the custom exercises change. */
+fun AppData.lookup(): Lookup = LookupCache.get(customExercises)
+
+/**
+ * PRs per saved workout, worked out at most once for each version of the data.
+ * Scrolling a list of workout cards used to redo this for every card that came into view.
+ */
+private object PrCache {
+    private var workouts: List<Workout>? = null
+    private var custom: List<Exercise>? = null
+    private val byId = HashMap<String, List<PrHit>>()
+    @Synchronized fun get(d: AppData, w: Workout): List<PrHit> {
+        if (workouts !== d.workouts || custom !== d.customExercises) { byId.clear(); workouts = d.workouts; custom = d.customExercises }
+        return byId.getOrPut(w.id) { workoutPrs(w, d.workouts, d.lookup()) }
+    }
+}
+
+/** Cached PRs of a saved workout (falls back to a fresh count for one that isn't saved yet). */
+fun AppData.prsOf(w: Workout): List<PrHit> =
+    if (workouts.any { it === w }) PrCache.get(this, w) else workoutPrs(w, workouts, lookup())
 
 fun Workout.completedSets(): List<Pair<WorkoutExercise, WorkoutSet>> =
     exercises.flatMap { we -> we.sets.filter { it.completed }.map { we to it } }
