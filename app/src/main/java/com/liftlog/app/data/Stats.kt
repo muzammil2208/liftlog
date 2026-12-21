@@ -383,10 +383,11 @@ fun Workout.effortScore(): Int? = effort ?: completedSets().mapNotNull { it.seco
 fun AppData.bodyWeightKg(): Double = measurements.firstOrNull { MeasureField.BODY_WEIGHT in it.values }?.values?.get(MeasureField.BODY_WEIGHT) ?: 75.0
 
 /**
- * Rough energy estimate: MET x body weight x hours. Strength work uses MET 4.5 (scaled a little by
+ * Calories measured by the recording app, or a rough estimate: MET x body weight x hours. Strength work uses MET 4.5 (scaled a little by
  * effort when rated); cardio exercises use their own METs, weighted by the time spent on them.
  */
 fun Workout.estimatedKcal(d: AppData): Int {
+    kcal?.let { return it }
     val lk = d.lookup()
     val hours = durationMs / 3_600_000.0
     if (hours <= 0) return 0
@@ -408,6 +409,13 @@ fun Workout.estimatedKcal(d: AppData): Int {
     val onlyCardioHours = if (strengthHours == 0.0) hours else cardioHours
     return ((strengthMet * strengthHours + cardioMet * onlyCardioHours) * d.bodyWeightKg()).toInt()
 }
+
+fun Workout.isCardio(lk: Lookup): Boolean = exercises.isNotEmpty() && exercises.all { lk[it.exerciseId].primary == Muscle.CARDIO }
+
+fun Workout.distanceKm(): Double = exercises.sumOf { we -> we.sets.sumOf { it.distanceKm ?: 0.0 } }
+
+/** Minutes per km or mile, like "9:42 /km". */
+fun Fmt.pace(ms: Long, km: Double, u: DistanceUnit): String = clock((ms / 1000 / Units.distToDisplay(km, u)).toInt()) + " /" + u.label
 
 fun Fmt.durationSec(ms: Long): String {
     val s = (ms / 1000).toInt()

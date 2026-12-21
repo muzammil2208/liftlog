@@ -21,7 +21,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-/** Writes workouts (and heart rate) to Health Connect and reads body measurements from it. */
+/** Writes workouts (and heart rate) to Health Connect and reads body measurements from it. See [HealthInbox] for importing workouts. */
 object HealthSync {
     const val AVAILABLE = HealthConnectClient.SDK_AVAILABLE
     private const val PROVIDER = "com.google.android.apps.healthdata"
@@ -34,7 +34,7 @@ object HealthSync {
         HealthPermission.getWritePermission(WeightRecord::class),
         HealthPermission.getReadPermission(BodyFatRecord::class),
         HealthPermission.getWritePermission(BodyFatRecord::class),
-    )
+    ) + HealthInbox.detailPermissions
 
     fun status(ctx: Context): Int = HealthConnectClient.getSdkStatus(ctx, PROVIDER)
 
@@ -55,7 +55,7 @@ object HealthSync {
         val start = Instant.ofEpochMilli(w.startMs)
         val end = Instant.ofEpochMilli(w.endMs ?: (w.startMs + 60_000))
         val summary = w.exercises.joinToString("\n") { we -> "${we.sets.size} × ${lk[we.exerciseId].name}" }
-        val cardioOnly = w.exercises.isNotEmpty() && w.exercises.all { lk[it.exerciseId].primary == Muscle.CARDIO }
+        val cardioOnly = w.isCardio(lk)
         return ExerciseSessionRecord(
             startTime = start, startZoneOffset = offset(w.startMs),
             endTime = end, endZoneOffset = offset(w.endMs ?: w.startMs),
@@ -85,8 +85,9 @@ object HealthSync {
     suspend fun writeAll(ctx: Context, d: AppData): Int {
         val lk = d.lookup()
         if (HealthPermission.getWritePermission(ExerciseSessionRecord::class) !in granted(ctx)) error("No permission")
-        d.workouts.filter { it.endMs != null }.chunked(100).forEach { chunk -> client(ctx).insertRecords(chunk.map { sessionRecord(it, lk) }) }
-        return d.workouts.size
+        val own = d.workouts.filter { it.endMs != null && it.externalId == null }
+        own.chunked(100).forEach { chunk -> client(ctx).insertRecords(chunk.map { sessionRecord(it, lk) }) }
+        return own.size
     }
 
     suspend fun deleteWorkout(ctx: Context, id: String) {

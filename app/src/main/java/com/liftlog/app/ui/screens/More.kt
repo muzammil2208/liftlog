@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liftlog.app.data.*
+import com.liftlog.app.integrations.HealthInbox
 import com.liftlog.app.integrations.HealthSync
 import com.liftlog.app.integrations.HeartRateMonitor
 import com.liftlog.app.ui.LocalNav
@@ -310,6 +311,7 @@ fun SettingsScreen() {
         if (granted.containsAll(HealthSync.permissions)) { set { it.copy(healthConnectSync = true) }; toast("Health Connect connected") }
         else if (granted.isNotEmpty()) { set { it.copy(healthConnectSync = true) }; toast("Connected with some permissions") }
         else toast("Health Connect permissions not granted")
+        scope.launch(Dispatchers.IO) { HealthInbox.refresh(ctx.applicationContext) }
     }
     val btPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
         if (res.values.all { it }) hrDialog = true else toast("Bluetooth permission is needed to find heart-rate sensors")
@@ -349,7 +351,7 @@ fun SettingsScreen() {
             Group("Integrations")
             val hcText = when {
                 hcStatus != HealthSync.AVAILABLE -> "Health Connect isn't installed or needs an update"
-                st.healthConnectSync -> "Connected · workouts sync when you finish them"
+                st.healthConnectSync -> "Connected · shares your workouts and finds ones from other apps"
                 else -> "Sync workouts and body measurements"
             }
             SettingRow("Health Connect", hcText, icon = Icons.Default.MonitorHeart, onClick = {
@@ -358,6 +360,9 @@ fun SettingsScreen() {
                 else if (!st.healthConnectSync) hcPermissions.launch(HealthSync.permissions)
             }, trailing = if (st.healthConnectSync) ({ Switch(true, { set { it.copy(healthConnectSync = false) } }, colors = SwitchDefaults.colors(checkedTrackColor = C.Accent)) }) else null)
             if (st.healthConnectSync) {
+                val found = rememberFoundSessions(d)
+                SettingRow("Workouts from other apps", if (found.isEmpty()) "Google Fit, your watch and other apps" else "${found.size} found · import or skip",
+                    icon = Icons.Default.DirectionsWalk, onClick = { nav.push(Screen.HealthImport) })
                 SettingRow("Sync all workouts now", "Write every logged workout to Health Connect", icon = Icons.Default.CloudUpload, onClick = {
                     scope.launch {
                         val n = withContext(Dispatchers.IO) { runCatching { HealthSync.writeAll(ctx, Repository.data) }.getOrElse { -1 } }

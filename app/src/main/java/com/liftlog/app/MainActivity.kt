@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import com.liftlog.app.data.Repository
+import com.liftlog.app.integrations.HealthInbox
 import com.liftlog.app.integrations.HeartRateMonitor
 import com.liftlog.app.service.WorkoutService
 import com.liftlog.app.ui.LocalNav
@@ -30,6 +31,9 @@ import com.liftlog.app.ui.Screen
 import com.liftlog.app.ui.screens.*
 import com.liftlog.app.ui.theme.C
 import com.liftlog.app.ui.theme.LiftLogTheme
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -65,6 +69,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handle(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Pick up walks, runs and so on that other apps saved to Health Connect meanwhile.
+        lifecycleScope.launch(Dispatchers.IO) { HealthInbox.refresh(applicationContext) }
     }
 
     override fun onStop() {
@@ -157,6 +167,7 @@ private fun ScreenHost(s: Screen) {
             Screen.Tools -> ToolsScreen()
             Screen.EditProfile -> EditProfileScreen()
             Screen.History -> HistoryScreen()
+            Screen.HealthImport -> HealthImportScreen()
         }
       }
     }

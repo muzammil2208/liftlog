@@ -195,7 +195,7 @@ fun describeSet(s: WorkoutSet, t: ExerciseType, st: Settings): String {
         ExerciseType.WEIGHTED_BODYWEIGHT -> "+$w x ${s.reps ?: 0}"
         ExerciseType.ASSISTED_BODYWEIGHT -> "-$w x ${s.reps ?: 0}"
         ExerciseType.DURATION -> Fmt.clock(s.durationSec ?: 0)
-        ExerciseType.DISTANCE_DURATION -> "${Fmt.dist(s.distanceKm ?: 0.0, st.distanceUnit)}${st.distanceUnit.label} · ${Fmt.clock(s.durationSec ?: 0)}"
+        ExerciseType.DISTANCE_DURATION -> (s.distanceKm?.let { "${Fmt.dist(it, st.distanceUnit)}${st.distanceUnit.label} · " } ?: "") + Fmt.clock(s.durationSec ?: 0)
         ExerciseType.WEIGHT_DISTANCE -> "$w · ${Fmt.dist(s.distanceKm ?: 0.0, st.distanceUnit)}${st.distanceUnit.label}"
     }
 }

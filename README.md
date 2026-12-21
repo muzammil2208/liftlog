@@ -33,6 +33,7 @@ Streak · Rest Timer · Calendar & Stats · Weekly Stats · Routine (up next or 
 
 **Integrations**
 - Health Connect: writes finished workouts as exercise sessions with heart rate, reads and writes body weight and body fat
+- Workouts from other apps: walks, runs and other sessions that Google Fit, a watch app and so on saved to Health Connect show up on Home to import or skip, with distance, heart rate, calories and steps. Copies of the same session from several apps are shown once
 - Bluetooth heart-rate sensors (standard BLE Heart Rate profile: chest straps and watches in broadcast mode). Average and max heart rate are saved with each workout.
 - CSV import from other trackers' exports (Hevy and Strong layouts), CSV export, and full JSON backup and restore
 

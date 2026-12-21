@@ -68,7 +68,7 @@ fun StatCol(label: String, value: String, modifier: Modifier = Modifier, icon: I
 
 /** Splits "36min" / "4,926 kg" into a big number and a small unit. */
 fun splitUnit(v: String): Pair<String, String> {
-    val m = Regex("^([\\d.,:+-]+)\\s?([a-zA-Z%]+)$").matchEntire(v.trim()) ?: return v to ""
+    val m = Regex("^([\\d.,:+-]+)\\s?(/?[a-zA-Z%]+)$").matchEntire(v.trim()) ?: return v to ""
     return m.groupValues[1] to m.groupValues[2]
 }
 
@@ -226,7 +226,7 @@ fun Pill(text: String, color: Color = C.Accent, modifier: Modifier = Modifier) {
 /** Round badge for a workout: teal runner for cardio-only sessions, red dumbbell otherwise. */
 @Composable
 fun WorkoutBadge(w: Workout, lk: Lookup, size: Dp = 52.dp) {
-    val cardio = w.exercises.isNotEmpty() && w.exercises.all { lk[it.exerciseId].primary == Muscle.CARDIO }
+    val cardio = w.isCardio(lk)
     val tint = if (cardio) C.Teal else C.Accent
     Box(Modifier.size(size).clip(CircleShape).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
         Icon(if (cardio) Icons.Default.DirectionsWalk else Icons.Default.FitnessCenter, null, tint = tint, modifier = Modifier.size(size * 0.5f))
@@ -244,7 +244,7 @@ fun WorkoutCard(w: Workout, d: AppData, onClick: () -> Unit) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(w.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(Fmt.relative(w.startMs) + " · " + Fmt.time(w.startMs), color = C.Text2, fontSize = 14.sp)
+                Text(Fmt.relative(w.startMs) + " · " + Fmt.time(w.startMs) + (w.source?.let { " · $it" } ?: ""), color = C.Text2, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -253,7 +253,10 @@ fun WorkoutCard(w: Workout, d: AppData, onClick: () -> Unit) {
             StatTile("Duration", Fmt.duration(w.durationMs))
             val vol = w.volumeKg(lk)
             if (vol > 0) StatTile("Volume", Fmt.bigWeight(vol, d.settings.weightUnit))
-            StatTile("Sets", w.setCount().toString())
+            val km = w.distanceKm()
+            if (km > 0) StatTile("Distance", "${Fmt.dist(km, d.settings.distanceUnit)} ${d.settings.distanceUnit.label}")
+            if (w.externalId == null) StatTile("Sets", w.setCount().toString())
+            else w.avgHr?.let { StatTile("Avg HR", "$it bpm") }
         }
         Spacer(Modifier.height(10.dp))
         w.exercises.take(4).forEach { we ->

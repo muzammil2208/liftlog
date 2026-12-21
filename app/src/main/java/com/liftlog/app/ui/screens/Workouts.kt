@@ -219,6 +219,7 @@ fun WorkoutDetailScreen(s: Screen.WorkoutDetail) {
                     Spacer(Modifier.width(6.dp))
                     Text("${Fmt.dateMed(w.startMs)}, ${Fmt.time(w.startMs)} · workout #$number", color = C.Text2, fontSize = 15.sp)
                 }
+                w.source?.let { Text("Imported from $it", color = C.Text2, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp)) }
                 if (w.notes.isNotBlank()) Text(w.notes, fontSize = 15.sp, modifier = Modifier.padding(top = 10.dp))
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -233,10 +234,17 @@ fun WorkoutDetailScreen(s: Screen.WorkoutDetail) {
                 val vol = w.volumeKg(lk)
                 StatGrid(buildList {
                     add("Total time" to Fmt.durationSec(w.durationMs))
-                    add("Exercises" to w.exercises.size.toString())
-                    add("Volume" to Fmt.bigWeight(vol, st.weightUnit))
-                    add("Sets" to w.setCount().toString())
-                    add("Reps" to reps.toString())
+                    val km = w.distanceKm()
+                    if (km > 0) add("Distance" to "${Fmt.dist(km, st.distanceUnit)} ${st.distanceUnit.label}")
+                    if (w.isCardio(lk)) {
+                        if (km > 0) add("Pace" to Fmt.pace(w.durationMs, km, st.distanceUnit))
+                    } else if (w.externalId == null) {
+                        add("Exercises" to w.exercises.size.toString())
+                        add("Volume" to Fmt.bigWeight(vol, st.weightUnit))
+                        add("Sets" to w.setCount().toString())
+                        add("Reps" to reps.toString())
+                    }
+                    w.steps?.let { add("Steps" to "%,d".format(it)) }
                     w.avgHr?.let { add("Avg HR" to "$it bpm") }
                     w.maxHr?.let { add("Max HR" to "$it bpm") }
                 })

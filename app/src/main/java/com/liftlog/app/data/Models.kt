@@ -104,7 +104,18 @@ data class Workout(
     val maxHr: Int? = null,
     /** How hard the session felt, 1..10, rated when finishing. */
     val effort: Int? = null,
+    /** Set on workouts imported from Health Connect: the record's id, and the app that recorded it. */
+    val externalId: String? = null,
+    val source: String? = null,
+    val sourcePackage: String? = null,
+    /** Measured by the recording app; workouts logged here get an estimate instead. */
+    val kcal: Int? = null,
+    val steps: Int? = null,
 )
+
+/** Time span of a Health Connect session the user skipped or deleted, so it isn't offered again. */
+@Serializable
+data class SkippedSession(val startMs: Long, val endMs: Long)
 
 @Serializable
 data class ActiveWorkout(
@@ -177,6 +188,8 @@ data class Settings(
     val warmupReps: List<Int> = listOf(10, 5, 3),
     val smartSupersetScroll: Boolean = true,
     val healthConnectSync: Boolean = false,
+    /** Import sessions found in Health Connect without asking. */
+    val healthAutoImport: Boolean = false,
     val hrDeviceAddress: String? = null,
     val hrDeviceName: String? = null,
 )
@@ -224,4 +237,5 @@ data class AppData(
     val program: Program? = null,
     /** Exercise id -> user notes / how-to notes. */
     val exerciseNotes: Map<String, String> = emptyMap(),
+    val skippedSessions: List<SkippedSession> = emptyList(),
 )

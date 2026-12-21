@@ -76,6 +76,7 @@ fun HomeTab() {
     val start = rememberStarter()
     val weekStart = Cal.startOfWeek(System.currentTimeMillis(), st.firstDayOfWeek)
     val thisWeek = d.workouts.filter { it.startMs >= weekStart }
+    val found = rememberFoundSessions(d)
     var metric by retain("homeMetric") { mutableStateOf(Metric.DURATION) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -90,6 +91,8 @@ fun HomeTab() {
             }
         }
         item { WeekStrip(d.workouts, st.firstDayOfWeek) }
+        // Older sessions stay in the list; Home only asks about fresh ones.
+        if (found.isNotEmpty() && found.first().endMs > System.currentTimeMillis() - 3 * 86_400_000L) item(key = "found") { FoundWorkoutCard(found) }
         item {
             Panel(padding = 18.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

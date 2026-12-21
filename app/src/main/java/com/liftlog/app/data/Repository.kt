@@ -292,12 +292,38 @@ object Repository {
 
     fun saveWorkout(w: Workout) {
         update { d -> d.copy(workouts = (d.workouts.filterNot { it.id == w.id } + w).sortedByDescending { it.startMs }) }
-        if (data.settings.healthConnectSync) scope.launch { runCatching { HealthSync.writeWorkout(appContext, w) } }
+        // Imported sessions already live in Health Connect; writing them back would duplicate them.
+        if (data.settings.healthConnectSync && w.externalId == null) scope.launch { runCatching { HealthSync.writeWorkout(appContext, w) } }
     }
 
     fun deleteWorkout(id: String) {
-        update { d -> d.copy(workouts = d.workouts.filterNot { it.id == id }) }
-        if (data.settings.healthConnectSync) scope.launch { HealthSync.deleteWorkout(appContext, id) }
+        val w = data.workouts.firstOrNull { it.id == id } ?: return
+        update { d ->
+            d.copy(
+                workouts = d.workouts.filterNot { it.id == id },
+                skippedSessions = if (w.externalId != null) d.skippedSessions + SkippedSession(w.startMs, w.endMs ?: w.startMs) else d.skippedSessions,
+            )
+        }
+        if (data.settings.healthConnectSync && w.externalId == null) scope.launch { HealthSync.deleteWorkout(appContext, id) }
+    }
+
+    /** Adds sessions imported from Health Connect; returns the ids that were new. */
+    fun addImported(list: List<Workout>): List<String> {
+        update { d ->
+            val known = d.workouts.mapNotNull { it.externalId }.toHashSet()
+            val fresh = list.filter { it.externalId !in known }
+            if (fresh.isEmpty()) d else d.copy(workouts = (d.workouts + fresh).sortedByDescending { it.startMs })
+        }
+        val ids = data.workouts.mapTo(HashSet()) { it.id }
+        return list.map { it.id }.filter { it in ids }
+    }
+
+    fun fillImported(id: String, fn: (Workout) -> Workout) = update { d -> d.copy(workouts = d.workouts.map { if (it.id == id) fn(it) else it }) }
+
+    fun skipSessions(list: List<SkippedSession>) = update { d ->
+        // Only the last month is ever offered, so older entries can go.
+        val cutoff = System.currentTimeMillis() - 60 * 86_400_000L
+        d.copy(skippedSessions = d.skippedSessions.filter { it.endMs > cutoff } + list)
     }
 
     fun saveWorkoutAsRoutine(id: String): String? {

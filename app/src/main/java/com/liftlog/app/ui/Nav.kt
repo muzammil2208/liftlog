@@ -30,6 +30,7 @@ sealed interface Screen {
     data object Tools : Screen
     data object EditProfile : Screen
     data object History : Screen
+    data object HealthImport : Screen
 }
 
 class Navigator {
